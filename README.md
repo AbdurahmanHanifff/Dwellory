@@ -1,17 +1,18 @@
 # Dwellory
 
-AI-assisted property management for independent landlords and property managers.
+Property management dashboard for independent landlords and property managers.
 
-**Your properties. Under control.**
+## Current prototype
+- Responsive dashboard and navigation
+- Property, tenant, maintenance and expense record creation/deletion
+- Tenant rent status toggling and searchable directory
+- Rent summary, occupancy and expense totals
+- JSON backup export and demo data reset
+- Browser-local persistence
+- GitHub Actions build check
 
-## Product scope
-- Property and unit portfolio
-- Tenant and lease records
-- Rent ledger and payment status
-- Expenses and profitability
-- Maintenance requests and contractor workflows
-- Reminders, reporting, and AI assistance
-- Responsive, accessible dashboard
+## Important limitations
+This is an interactive front-end prototype using sample data and browser local storage. It has no server, authentication, roles, secure database, real payment processing, legal lease storage/signatures, automated notifications, or connected AI. Do not store real tenant personal or financial information in it. Financial totals reflect demo records and are not accounting statements.
 
 ## Development
-The active implementation branch is `development`. Production deployment, paid services, payment processing, and handling real tenant data require owner approval and configuration.
+`npm install` then `npm run dev`. `npm run build` produces the static app in `dist/`. Continue work on the `development` branch; `main` remains untouched. Production services and deployment require owner approval.
