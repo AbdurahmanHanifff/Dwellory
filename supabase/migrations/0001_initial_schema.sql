@@ -27,6 +27,7 @@ create table public.tenants (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, owner_id),
+  unique (id, property_id, owner_id),
   foreign key (property_id, owner_id) references public.properties(id, owner_id) on delete restrict
 );
 
@@ -43,7 +44,7 @@ create table public.leases (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (end_date is null or end_date >= start_date),
-  foreign key (tenant_id, owner_id) references public.tenants(id, owner_id) on delete restrict
+  foreign key (tenant_id, property_id, owner_id) references public.tenants(id, property_id, owner_id) on delete restrict
 );
 
 create table public.rent_payments (
