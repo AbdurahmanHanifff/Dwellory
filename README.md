@@ -17,7 +17,7 @@ Responsive property-management web app for independent landlords and property ma
 
 ## Secure backend foundation
 - Initial Supabase/PostgreSQL migration for owner-scoped properties, tenants, leases, rent payments, maintenance and expenses
-- Row-level security policies, owner-aware composite foreign keys, database validation constraints and indexes
+- Row-level security policies, owner-aware composite foreign keys, database validation constraints and indexes\n- Schema review fixes: lease table now includes its property FK column; maintenance tenant links must match the same property and owner
 - Public environment-variable example and secure backend setup / production readiness checklist
 - Backend schema is not connected to the current localStorage React UI; migration has not been applied to a live project or run against PostgreSQL yet
 
