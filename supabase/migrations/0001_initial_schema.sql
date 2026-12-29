@@ -141,3 +141,21 @@ create policy "owners manage own expenses" on public.expenses for all to authent
 -- Never expose these tables to anonymous users. Do not put service-role keys in a browser.
 revoke all on public.properties, public.tenants, public.leases, public.rent_payments, public.maintenance_requests, public.expenses from anon;
 grant select, insert, update, delete on public.properties, public.tenants, public.leases, public.rent_payments, public.maintenance_requests, public.expenses to authenticated;
+
+
+-- Private document bucket for lease and receipt uploads. Supabase Storage must be enabled.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('dwellory-private-docs', 'dwellory-private-docs', false, 10485760,
+  array['application/pdf','image/jpeg','image/png'])
+on conflict (id) do update set public = false, file_size_limit = 10485760,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+create policy "users read own private docs" on storage.objects for select to authenticated
+using (bucket_id = 'dwellory-private-docs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "users upload own private docs" on storage.objects for insert to authenticated
+with check (bucket_id = 'dwellory-private-docs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "users update own private docs" on storage.objects for update to authenticated
+using (bucket_id = 'dwellory-private-docs' and (storage.foldername(name))[1] = (select auth.uid())::text)
+with check (bucket_id = 'dwellory-private-docs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "users delete own private docs" on storage.objects for delete to authenticated
+using (bucket_id = 'dwellory-private-docs' and (storage.foldername(name))[1] = (select auth.uid())::text);
