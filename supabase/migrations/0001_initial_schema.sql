@@ -35,6 +35,7 @@ create table public.leases (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
   tenant_id uuid not null,
+  property_id uuid not null,
   start_date date not null,
   end_date date,
   deposit_amount numeric(12,2) not null default 0 check (deposit_amount >= 0),
