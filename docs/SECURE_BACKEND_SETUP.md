@@ -9,7 +9,8 @@ This is the database/auth foundation; the current React UI still runs in local-d
 - Composite foreign keys tie related records to the same owner, preventing cross-account references.
 - Database checks for valid amounts, statuses, dates and lengths; indexes for common owner/date/status queries.
 - Automatic updated_at timestamps.
-- No anonymous table grants, service-role secret, payment provider or storage bucket configured.
+- No anonymous table grants or service-role secret in client config
+- Private Supabase Storage bucket with owner-folder RLS, PDF/JPEG/PNG allowlist and 10 MiB upload cap for lease/receipt documents
 
 ## Setup
 1. Create a Supabase project in your own account. Choose region based on users, privacy requirements and latency; review current Supabase pricing and data-processing terms before choosing a paid tier.
