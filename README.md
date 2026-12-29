@@ -12,7 +12,8 @@ Responsive property-management web app for independent landlords and property ma
 - Basic data-shape checks and guardrails against deleting properties with linked tenant or maintenance records
 - Browser-local persistence and sample-data reset
 - Responsive navigation and mobile layout
-- GitHub Actions build check
+- Reusable form and backup validation utilities with Node unit tests
+- GitHub Actions test and build checks
 
 ## Secure backend foundation
 - Initial Supabase/PostgreSQL migration for owner-scoped properties, tenants, leases, rent payments, maintenance and expenses
@@ -24,4 +25,4 @@ Responsive property-management web app for independent landlords and property ma
 This is a front-end prototype with sample records stored in browser local storage. It does not yet have a backend-connected UI, complete auth flows, roles/invitations, lease-document upload/e-signatures, real payment collection, automatic notifications, or connected AI. Do not use it to store real tenant personal, legal, or financial data. Demo metrics are not accounting reports. JSON backups are unencrypted; store them securely and only import files you trust.
 
 ## Development
-Run `npm install`, `npm run dev`; build with `npm run build`. Work on `development`; keep `main` unchanged until owner approval. Production deployment, paid services, real payment integrations, and production data require explicit owner approval. See `docs/SECURE_BACKEND_SETUP.md` before attempting backend setup.
+Run `npm install`, `npm test`, `npm run dev`; build with `npm run build`. Work on `development`; keep `main` unchanged until owner approval. Production deployment, paid services, real payment integrations, and production data require explicit owner approval. See `docs/SECURE_BACKEND_SETUP.md` before attempting backend setup.
