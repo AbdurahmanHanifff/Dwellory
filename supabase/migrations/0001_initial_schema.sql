@@ -82,7 +82,7 @@ create table public.maintenance_requests (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   foreign key (property_id, owner_id) references public.properties(id, owner_id) on delete restrict,
-  foreign key (tenant_id, owner_id) references public.tenants(id, owner_id) on delete restrict
+  foreign key (tenant_id, property_id, owner_id) references public.tenants(id, property_id, owner_id) on delete restrict
 );
 
 create table public.expenses (
