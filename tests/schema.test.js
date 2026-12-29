@@ -19,10 +19,15 @@ test("lease schema declares the property column used by its composite tenant FK"
   assert.match(leases, /foreign key \(tenant_id, property_id, owner_id\) references public\.tenants\(id, property_id, owner_id\)/);
 });
 
-test("maintenance tenant links must match the selected property and owner", () => {\n  const maintenance = tableBlock("maintenance_requests");\n  assert.match(maintenance, /foreign key \\(tenant_id, property_id, owner_id\\) references public\\.tenants\\(id, property_id, owner_id\\)/);\n});\n\ntest("all tenant data tables enable RLS and define owner-scoped policies", () => {
+test("maintenance tenant links must match the selected property and owner", () => {
+  const maintenance = tableBlock("maintenance_requests");
+  assert.match(maintenance, /foreign key \(tenant_id, property_id, owner_id\) references public\.tenants\(id, property_id, owner_id\)/);
+});
+
+test("all tenant data tables enable RLS and define owner-scoped policies", () => {
   for (const name of ["properties", "tenants", "leases", "rent_payments", "maintenance_requests", "expenses"]) {
-    assert.match(sql, new RegExp(`alter table public\\.${name} enable row level security;`), `${name} must enable RLS`);
-    assert.match(sql, new RegExp(`create policy "[^"]+" on public\\.${name} for all to authenticated using \\(owner_id = \\(select auth\\.uid\\(\\)\\)\\) with check \\(owner_id = \\(select auth\\.uid\\(\\)\\)\\);`), `${name} must have owner-scoped CRUD policy`);
+    assert.ok(sql.includes(`alter table public.${name} enable row level security;`), `${name} must enable RLS`);
+    assert.ok(sql.includes(`on public.${name} for all to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));`), `${name} must have owner-scoped CRUD policy`);
   }
 });
 
