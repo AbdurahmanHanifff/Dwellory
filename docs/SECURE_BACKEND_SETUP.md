@@ -14,7 +14,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 
 ## Setup
 1. Create a Supabase project in your own account. Choose region based on users, privacy requirements and latency; review current Supabase pricing and data-processing terms before choosing a paid tier.
-2. In SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql`, then `0002_app_fields.sql` and `0003_rent_dates_and_team.sql`, on a new database.
+2. In SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql`, then `0002_app_fields.sql`, `0003_rent_dates_and_team.sql` and `0004_restrict_functions.sql`, on a new database.
 3. Keep **Confirm email** switched on: staff access is granted by email address, so without it anyone could sign up as an invited person. Also configure password reset, rate limits, and allowed redirect URLs in Supabase Auth. Keep signup enabled only if desired for your product; never rely on hidden UI controls as authorization.
 4. In frontend environment variables, use only the project URL and **publishable/anon client key**. Never expose service-role keys, database passwords, SMTP credentials, or payment secrets in Vite variables.
 5. Copy `.env.example` to `.env.local`, fill in both values and restart the app. Set the Auth site URL to where the app is served so email links return to it.
