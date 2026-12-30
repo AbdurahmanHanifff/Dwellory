@@ -18,7 +18,7 @@ With accounts only:
 ## Backend
 - Supabase/PostgreSQL migrations in `supabase/migrations`, with row-level security
 - `tests/db/run.sh` applies them to an empty PostgreSQL database and checks account and staff isolation; CI runs it
-- Not yet run against a hosted Supabase project; file upload and the co-pilot function are untested against the real services
+- Migrations are applied to a hosted Supabase project; file upload and the co-pilot function are untested against the real services
 
 ## Not included
 Online rent collection, automatic email/SMS reminders, e-signatures and lease drafting need providers you choose and pay for. Do not store real tenant data until the setup checks pass. JSON exports are unencrypted.
