@@ -1,55 +1,190 @@
 import React, { useState } from "react";
-import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Menu, X } from "lucide-react";
-import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense } from "./lib/validation.js";
+import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles } from "lucide-react";
+import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment } from "./lib/validation.js";
 import { localDate } from "./lib/dates.js";
+import { calendar, monthRecord, monthsBetween, reminders, rentState } from "./lib/ledger.js";
+import { printReceipt } from "./lib/receipt.js";
+import Form from "./Form.jsx";
+import { Assistant, Team } from "./Account.jsx";
 
-const cash = (n) => new Intl.NumberFormat("en-GY", { style: "currency", currency: "GYD", maximumFractionDigits: 0 }).format(+n || 0);
-const nav = [["Overview", LayoutDashboard], ["Properties", Building2], ["Tenants", Users], ["Leases", FileText], ["Rent & finances", Wallet], ["Maintenance", Wrench], ["Reports", BarChart3], ["Settings", Settings]];
-const KINDS = { property: "properties", tenant: "tenants", maintenance: "maintenance", expense: "expenses" };
+const cash = (n) => new Intl.NumberFormat("en-GY", { style: "currency", currency: "GYD", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(+n || 0);
+const NAV = [["Overview", LayoutDashboard], ["Properties", Building2], ["Tenants", Users], ["Leases", FileText], ["Rent & finances", Wallet], ["Maintenance", Wrench], ["Reports", BarChart3], ["Settings", Settings]];
+const METHODS = [["cash", "Cash"], ["bank_transfer", "Bank transfer"], ["manual", "Recorded manually"], ["other", "Other"]];
+const PRIORITIES = [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]];
+const JOB_STATUSES = [["open", "Open"], ["scheduled", "Scheduled"], ["in_progress", "In progress"], ["completed", "Completed"]];
+const LEASE_STATUSES = [["draft", "Draft"], ["active", "Active"], ["expired", "Expired"], ["terminated", "Terminated"]];
+const CATEGORIES = ["repairs", "utilities", "insurance", "tax", "management", "supplies", "other"].map((c) => [c, c[0].toUpperCase() + c.slice(1)]);
+const NOUNS = { properties: "property", tenants: "tenant", leases: "lease", maintenance: "maintenance", expenses: "expense" };
+const label = (options, value) => options.find(([v]) => v === value)?.[1] || value;
+
+function save(name, type, content) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
 export default function App({ store, email, signOut }) {
-  const { data: d, cloud } = store;
+  const { data: d, cloud, canWrite } = store;
   const [page, setPage] = useState("Overview");
-  const [form, setForm] = useState("");
+  const [form, setForm] = useState(null);
   const [q, setQ] = useState("");
   const [mobile, setMobile] = useState(false);
 
-  const prop = (id) => d.properties.find((p) => p.id === id)?.name || "Unknown";
-  const sum = (list, key) => list.reduce((s, x) => s + x[key], 0);
-  const paidTenants = d.tenants.filter((t) => t.status === "Paid");
-  const expected = sum(d.tenants, "rent");
-  const got = sum(paidTenants, "rent");
-  const units = sum(d.properties, "units");
-  const occupancy = units ? Math.round((sum(d.properties, "occupied") / units) * 100) + "%" : "0%";
-  const statuses = cloud ? ["Paid", "Unpaid"] : ["Paid", "Due soon", "Overdue"];
+  const today = localDate();
+  const nav = cloud ? [...NAV.slice(0, -1), ["Co-pilot", Sparkles], NAV.at(-1)] : NAV;
+  const byId = (list, id) => list.find((x) => String(x.id) === String(id));
+  const prop = (id) => byId(d.properties, id)?.name || "Unknown";
+  const tenantName = (id) => byId(d.tenants, id)?.name || "Former tenant";
+  const sum = (list, fn) => list.reduce((s, x) => s + fn(x), 0);
+  const states = new Map(d.tenants.map((t) => [t.id, rentState(t, d.payments, today)]));
+  const billable = d.tenants.filter((t) => states.get(t.id).status !== "Not started");
+  const expected = sum(billable, (t) => states.get(t.id).due);
+  const got = sum(billable, (t) => states.get(t.id).paid);
+  const owed = sum(d.tenants, (t) => states.get(t.id).balance);
+  const units = sum(d.properties, (p) => p.units);
+  const occupancy = units ? Math.round((sum(d.properties, (p) => p.occupied) / units) * 100) + "%" : "0%";
+  const spent = sum(d.expenses, (e) => e.amount);
+  const alerts = reminders(d, today);
+  const propertyOptions = d.properties.map((p) => [p.id, p.name]);
+  const tenantOptions = d.tenants.map((t) => [t.id, t.name]);
+  // Select values are strings; hand back the record's own id type (number or UUID).
+  const realId = (list, id) => byId(list, id)?.id ?? "";
 
-  function del(kind, id) {
-    if (kind === "properties" && (d.tenants.some((t) => t.property === id) || d.maintenance.some((m) => m.property === id))) {
-      alert("This property still has tenants or maintenance records. Remove or reassign those records first.");
-      return;
-    }
-    const warning = cloud && kind === "tenants"
-      ? "Remove this tenant? Tenants with rent history are marked as ended and their payment records are kept."
-      : cloud ? "Delete record? This cannot be undone." : "Delete record? This cannot be undone unless you have a backup.";
-    if (confirm(warning)) store.remove(kind, id);
+  const SPECS = {
+    properties: {
+      fields: [["name", "Name"], ["address", "Address"], ["units", "Units", "number"], ["occupied", "Occupied", "number"], ["value", "Value GYD", "number"]],
+      blank: { name: "", address: "", units: 1, occupied: 0, value: 0 },
+      check: validateProperty,
+      clean: (f) => ({ ...f, units: +f.units, occupied: +f.occupied, value: +f.value }),
+    },
+    tenants: {
+      fields: [["name", "Tenant name"], ["property", "Property", "select", propertyOptions], ["unit", "Unit"], ["rent", "Rent GYD", "number"], ["dueDay", "Rent due day (1 to 28)", "number"], ["start", "Rent starts", "date"], ["email", "Email", "email"], ["phone", "Phone"]],
+      blank: { name: "", property: d.properties[0]?.id ?? "", unit: "", rent: "", dueDay: 1, start: today, email: "", phone: "" },
+      check: (f) => validateTenant(f, d.properties) || (!(Number.isInteger(+f.dueDay) && +f.dueDay >= 1 && +f.dueDay <= 28) ? "Due day must be from 1 to 28." : !f.start ? "Rent start date is required." : ""),
+      clean: (f) => ({ ...f, property: realId(d.properties, f.property), rent: +f.rent, dueDay: +f.dueDay }),
+    },
+    leases: {
+      fields: [["tenant", "Tenant", "select", tenantOptions], ["start", "Start", "date"], ["end", "End", "date"], ["deposit", "Deposit GYD", "number"], ["status", "Status", "select", LEASE_STATUSES], ["notes", "Notes"]],
+      blank: { tenant: d.tenants[0]?.id ?? "", start: today, end: "", deposit: 0, status: "active", notes: "" },
+      check: (f) => validateLease(f, d.tenants),
+      clean: (f) => ({ ...f, tenant: realId(d.tenants, f.tenant), property: byId(d.tenants, f.tenant).property, deposit: +f.deposit }),
+    },
+    maintenance: {
+      fields: [["title", "Issue"], ["property", "Property", "select", propertyOptions], ["unit", "Unit"], ["priority", "Priority", "select", PRIORITIES], ["status", "Status", "select", JOB_STATUSES], ["dueDate", "Due date", "date"], ["cost", "Cost GYD", "number"], ["notes", "Notes"]],
+      blank: { title: "", property: d.properties[0]?.id ?? "", unit: "", priority: "normal", status: "open", dueDate: "", cost: 0, notes: "" },
+      check: (f) => validateMaintenance(f, d.properties) || (+f.cost < 0 ? "Cost cannot be negative." : ""),
+      clean: (f) => ({ ...f, property: realId(d.properties, f.property), cost: +f.cost }),
+    },
+    expenses: {
+      fields: [["title", "Expense"], ["amount", "Amount GYD", "number"], ["date", "Date", "date"], ["category", "Category", "select", CATEGORIES], ["property", "Property", "select", [["", "General"], ...propertyOptions]]],
+      blank: { title: "", amount: "", date: today, category: "other", property: "" },
+      check: validateExpense,
+      clean: (f) => ({ ...f, amount: +f.amount, property: realId(d.properties, f.property) }),
+    },
+  };
+
+  function edit(kind, record) {
+    if (["tenants", "maintenance"].includes(kind) && !d.properties.length) return alert("Add a property first.");
+    if (kind === "leases" && !d.tenants.length) return alert("Add a tenant first.");
+    const spec = SPECS[kind];
+    setForm({
+      title: `${record ? "Edit" : "Add"} ${NOUNS[kind]}`,
+      fields: spec.fields,
+      initial: record ? { ...spec.blank, ...record } : spec.blank,
+      check: spec.check,
+      save: (f) => (record ? store.update(kind, spec.clean(f)) : store.add(kind, spec.clean(f))),
+    });
   }
 
-  const table = (list) => <Table list={list} prop={prop} paid={store.togglePaid} del={(t) => del("tenants", t.id)} />;
-  const properties = d.properties.map((p) => <Property key={p.id} p={p} del={() => del("properties", p.id)} />);
-  const requests = d.maintenance.map((m) => (
-    <p key={m.id}>
-      {m.title} · {prop(m.property)}{m.unit ? " / " + m.unit : ""} <button onClick={() => store.toggleDone(m)}>{m.status}</button>
-      {page === "Maintenance" && <button aria-label="Delete request" onClick={() => del("maintenance", m.id)}><Trash2 size={13} /></button>}
-    </p>
+  function del(kind, record) {
+    if (kind === "properties" && [...d.tenants, ...d.maintenance, ...d.expenses].some((x) => x.property === record.id)) {
+      return alert("This property still has tenants, maintenance or expenses. Remove or reassign those records first.");
+    }
+    const warning = kind !== "tenants" ? "Delete record? This cannot be undone."
+      : cloud ? "Remove this tenant? Tenants with history are marked as ended and their records are kept."
+      : "Remove this tenant, with their leases and payments?";
+    if (confirm(warning)) store.remove(kind, record);
+  }
+
+  function pay(t) {
+    const months = monthsBetween(t.start, today).filter((m) => { const r = monthRecord(t, d.payments, m); return r.paid < r.due; });
+    if (!months.length) return alert("Nothing is owed by this tenant.");
+    const first = monthRecord(t, d.payments, months[0]);
+    setForm({
+      title: `Payment from ${t.name}`,
+      fields: [["month", "Month", "select", months.map((m) => { const r = monthRecord(t, d.payments, m); return [m, `${m.slice(0, 7)} (${cash(r.due - r.paid)} owed)`]; })], ["amount", "Amount GYD", "number"], ["method", "Method", "select", METHODS], ["reference", "Reference"], ["paidOn", "Date paid", "date"]],
+      initial: { month: months[0], amount: first.due - first.paid, method: "cash", reference: "", paidOn: today },
+      check: (f) => { const r = monthRecord(t, d.payments, f.month); return validatePayment(f.amount, r.due, r.paid) || (!f.paidOn ? "Date paid is required." : ""); },
+      save: (f) => {
+        const r = monthRecord(t, d.payments, f.month);
+        return store.savePayment({ id: r.row?.id, tenant: t.id, month: f.month, due: r.due, paid: Math.round((r.paid + +f.amount) * 100) / 100, method: f.method, reference: f.reference, paidOn: f.paidOn });
+      },
+    });
+  }
+
+  function clearPayment(p) {
+    if (confirm("Reverse all money recorded for this month?")) store.savePayment({ ...p, paid: 0, paidOn: "", reference: "" });
+  }
+
+  const receipt = (p) => printReceipt([["Tenant", tenantName(p.tenant)], ["Property", prop(byId(d.tenants, p.tenant)?.property)], ["Month", p.month.slice(0, 7)], ["Paid", cash(p.paid)], ["Still owed", cash(p.due - p.paid)], ["Method", label(METHODS, p.method)], ["Reference", p.reference || "-"], ["Last payment", p.paidOn]]);
+
+  const actions = (kind, record) => canWrite && <>
+    <button aria-label={`Edit ${NOUNS[kind]}`} onClick={() => edit(kind, record)}><Pencil size={13} /></button>
+    <button aria-label={`Delete ${NOUNS[kind]}`} onClick={() => del(kind, record)}><Trash2 size={13} /></button>
+  </>;
+
+  const files = (kind, record) => cloud && <>
+    {record.document && <button onClick={() => store.openDocument(record.document)}>View file</button>}
+    {canWrite && <label className="file">{record.document ? "Replace" : "Attach"} file
+      <input type="file" hidden accept="application/pdf,image/jpeg,image/png" onChange={(e) => { const file = e.target.files?.[0]; if (file) store.attach(kind, record, file); e.target.value = ""; }} />
+    </label>}
+  </>;
+
+  const addButton = (kind, text = "＋ Add") => canWrite && <button onClick={() => edit(kind)}>{text}</button>;
+  const nothing = (list, text) => !list.length && !store.loading && <p>{text}</p>;
+
+  const tenantTable = (list) => (
+    <div className="table-wrap">
+      <table>
+        <thead><tr><th>NAME</th><th>PROPERTY / UNIT</th><th>RENT</th><th>STATUS</th><th>OWED</th><th>ACTION</th></tr></thead>
+        <tbody>
+          {list.map((t) => {
+            const s = states.get(t.id);
+            return (
+              <tr key={t.id}>
+                <td>{t.name}<small>{[t.phone, t.email].filter(Boolean).join(" · ")}</small></td>
+                <td>{prop(t.property)} · {t.unit}</td>
+                <td>{cash(t.rent)}<small>due day {t.dueDay}</small></td>
+                <td><span className={"status " + s.status.replace(" ", "")}>{s.status}</span></td>
+                <td>{cash(s.balance)}</td>
+                <td>{canWrite && <button onClick={() => pay(t)}>Record payment</button>}{actions("tenants", t)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const properties = d.properties.map((p) => (
+    <div className="property" key={p.id}>
+      <Building2 />
+      <div><b>{p.name}</b><small>{p.address} · {p.occupied}/{p.units} occupied</small></div>
+      <strong>{cash(p.value)}</strong>
+      <span>{actions("properties", p)}</span>
+    </div>
   ));
 
-  function download() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
-    a.download = "dwellory-backup-" + localDate() + ".json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
+  const jobs = d.maintenance.map((m) => (
+    <p key={m.id}>
+      {m.title} · {prop(m.property)}{m.unit ? " / " + m.unit : ""} · {label(PRIORITIES, m.priority)}{m.dueDate ? " · due " + m.dueDate : ""}{m.cost ? " · " + cash(m.cost) : ""}
+      <span className="status">{label(JOB_STATUSES, m.status)}</span>
+      {canWrite && <button onClick={() => store.update("maintenance", { ...m, status: m.status === "completed" ? "open" : "completed" })}>{m.status === "completed" ? "Reopen" : "Complete"}</button>}
+      {actions("maintenance", m)}
+    </p>
+  ));
 
   async function restore(e) {
     const input = e.target;
@@ -68,6 +203,8 @@ export default function App({ store, email, signOut }) {
     }
   }
 
+  const addKind = { Tenants: "tenants", Leases: "leases", Maintenance: "maintenance", "Rent & finances": "expenses" }[page] || "properties";
+
   return (
     <div className="app">
       <aside className={mobile ? "sidebar open" : "sidebar"}>
@@ -76,13 +213,16 @@ export default function App({ store, email, signOut }) {
           <b>Dwellory<small>PROPERTY MANAGEMENT</small></b>
           <button className="close-nav" aria-label="Close menu" onClick={() => setMobile(false)}><X /></button>
         </div>
-        <div className="workspace"><b>{cloud ? email : "Sample portfolio"}</b></div>
+        <div className="workspace">
+          {cloud && store.workspaces.length > 1
+            ? <select aria-label="Portfolio" value={store.workspace} onChange={(e) => store.switchWorkspace(e.target.value)}>{store.workspaces.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}</select>
+            : <b>{cloud ? email : "Sample portfolio"}</b>}
+        </div>
         <label>WORKSPACE</label>
         {nav.map(([n, I]) => (
           <button key={n} className={page === n ? "active" : ""} onClick={() => { setPage(n); setMobile(false); }}><I size={17} />{n}</button>
         ))}
-        <div className="help"><b>Property co-pilot</b><p>AI integration not connected yet.</p></div>
-        <small>{cloud ? "Signed-in workspace" : "Local demo workspace"}</small>
+        <small>{cloud ? `Signed in · ${store.role || ""}` : "Local demo workspace"}</small>
       </aside>
       <main>
         <header>
@@ -97,171 +237,98 @@ export default function App({ store, email, signOut }) {
               <h1>{page === "Overview" ? "Your properties, under control" : page}</h1>
               <p>Manage properties, tenants, rent and maintenance.</p>
             </div>
-            <button className="primary" onClick={() => setForm(page === "Tenants" ? "tenant" : page === "Maintenance" ? "maintenance" : page === "Rent & finances" ? "expense" : "property")}><Plus /> Add</button>
+            {canWrite && !["Reports", "Settings", "Co-pilot"].includes(page) && <button className="primary" onClick={() => edit(addKind)}><Plus /> Add</button>}
           </div>
           {store.error && <div className="notice" role="alert">Could not load your records: {store.error}</div>}
           {store.loading && <p>Loading your records…</p>}
 
           {page === "Overview" && <>
             <section className="stats">
-              {[["Expected rent", cash(expected)], ["Rent paid", cash(got)], ["Occupancy", occupancy], ["Open tasks", d.maintenance.filter((m) => m.status !== "Completed").length]].map(([a, b]) => (
-                <div key={a} className="card"><small>{a}</small><h2>{b}</h2><span>{cloud ? "From your records" : "From local demo records"}</span></div>
+              {[["Rent this month", cash(expected)], ["Collected this month", cash(got)], ["Overdue", cash(owed)], ["Occupancy", occupancy]].map(([a, b]) => (
+                <div key={a} className="card"><small>{a}</small><h2>{b}</h2></div>
               ))}
             </section>
-            <div className="columns">
+            {alerts.length > 0 && (
               <section className="panel">
-                <h3>Properties <button onClick={() => setPage("Properties")}>View →</button></h3>
-                {properties}
-                <button className="add" onClick={() => setForm("property")}>＋ Add property</button>
+                <h3><span><Bell size={14} /> Reminders</span></h3>
+                {alerts.map((r) => <p key={r.key}>{r.kind} · {r.text}{r.amount ? " · " + cash(r.amount) : ""}</p>)}
               </section>
-              <section className="panel">
-                <h3>Rent overview</h3>
-                <h2>{cash(got)}</h2>
-                <small>Paid of {cash(expected)} expected</small>
-                <div className="bar"><span style={{ width: (expected ? (got / expected) * 100 : 0) + "%" }} /></div>
-                {statuses.map((s) => <p key={s}>{s} <b>{d.tenants.filter((t) => t.status === s).length}</b></p>)}
-              </section>
-            </div>
-            <section className="panel"><h3>Tenant payment status <button onClick={() => setPage("Tenants")}>All tenants →</button></h3>{table(d.tenants)}</section>
-            <section className="panel"><h3>Maintenance <button onClick={() => setPage("Maintenance")}>Manage →</button></h3>{requests}</section>
+            )}
+            <section className="panel"><h3>Properties <button onClick={() => setPage("Properties")}>View →</button></h3>{properties}{nothing(d.properties, "No properties yet.")}</section>
+            <section className="panel"><h3>Tenant payment status <button onClick={() => setPage("Tenants")}>All tenants →</button></h3>{tenantTable(d.tenants)}</section>
+            <section className="panel"><h3>Maintenance <button onClick={() => setPage("Maintenance")}>Manage →</button></h3>{jobs}{nothing(d.maintenance, "No requests.")}</section>
           </>}
 
-          {page === "Properties" && <section className="panel"><h3>Properties <button onClick={() => setForm("property")}>＋ Add</button></h3>{properties}</section>}
+          {page === "Properties" && <section className="panel"><h3>Properties {addButton("properties")}</h3>{properties}{nothing(d.properties, "No properties yet.")}</section>}
           {page === "Tenants" && (
             <section className="panel">
-              <h3>Tenants <button onClick={() => setForm("tenant")}>＋ Add</button></h3>
+              <h3>Tenants {addButton("tenants")}</h3>
               <input placeholder="Search tenant" value={q} onChange={(e) => setQ(e.target.value)} />
-              {table(d.tenants.filter((t) => (t.name + prop(t.property)).toLowerCase().includes(q.toLowerCase())))}
+              {tenantTable(d.tenants.filter((t) => (t.name + prop(t.property)).toLowerCase().includes(q.toLowerCase())))}
             </section>
           )}
-          {page === "Leases" && <section className="panel"><h3>Lease tracking</h3><p>Lease files, signatures and expiry automation are not yet implemented. Tenant list below is not a legal lease record.</p>{table(d.tenants)}</section>}
-          {page === "Rent & finances" && (
+          {page === "Leases" && (
             <section className="panel">
-              <h3>Rent ledger <button onClick={() => setForm("expense")}>＋ Expense</button></h3>
-              {table(d.tenants)}
-              <h3>Expenses</h3>
-              {d.expenses.map((e) => <p key={e.id}>{e.title} · {e.date} <b>{cash(e.amount)}</b><button aria-label="Delete expense" onClick={() => del("expenses", e.id)}><Trash2 size={13} /></button></p>)}
-              <p>Expense total: {cash(sum(d.expenses, "amount"))}</p>
+              <h3>Leases {addButton("leases")}</h3>
+              <p>A record of lease terms{cloud ? " and signed copies" : ""}. Dwellory does not draft leases or collect e-signatures.</p>
+              {d.leases.map((l) => (
+                <p key={l.id}>{tenantName(l.tenant)} · {l.start} to {l.end || "open-ended"} · deposit {cash(l.deposit)} <span className="status">{label(LEASE_STATUSES, l.status)}</span>{files("leases", l)}{actions("leases", l)}</p>
+              ))}
+              {nothing(d.leases, "No leases recorded.")}
             </section>
           )}
-          {page === "Maintenance" && <section className="panel"><h3>Maintenance requests <button onClick={() => setForm("maintenance")}>＋ Add</button></h3>{requests}</section>}
+          {page === "Rent & finances" && <>
+            <section className="panel"><h3>Rent this month</h3>{tenantTable(d.tenants)}</section>
+            <section className="panel">
+              <h3>Payments received</h3>
+              {d.payments.filter((p) => p.paid > 0).sort((a, b) => b.paidOn.localeCompare(a.paidOn)).map((p) => (
+                <p key={p.id}>{tenantName(p.tenant)} · {p.month.slice(0, 7)} · {cash(p.paid)} of {cash(p.due)} · {label(METHODS, p.method)}
+                  <button onClick={() => receipt(p)}>Receipt</button>{canWrite && <button onClick={() => clearPayment(p)}>Reverse</button>}
+                </p>
+              ))}
+            </section>
+            <section className="panel">
+              <h3>Expenses {addButton("expenses", "＋ Expense")}</h3>
+              {d.expenses.map((e) => <p key={e.id}>{e.date} · {e.title} · {label(CATEGORIES, e.category)}{e.property ? " · " + prop(e.property) : ""} · <strong>{cash(e.amount)}</strong>{files("expenses", e)}{actions("expenses", e)}</p>)}
+              <p>Expense total: {cash(spent)}</p>
+            </section>
+          </>}
+          {page === "Maintenance" && <section className="panel"><h3>Maintenance requests {addButton("maintenance")}</h3>{jobs}{nothing(d.maintenance, "No requests.")}</section>}
           {page === "Reports" && (
             <section className="panel">
-              <h3>Summary</h3>
-              <p>Properties: {d.properties.length} · Tenants: {d.tenants.length} · Rent expected: {cash(expected)} · Expenses: {cash(sum(d.expenses, "amount"))}</p>
-              <button className="add" onClick={download}>Download JSON {cloud ? "export" : "backup"}</button>
+              <h3>Summary (all time)</h3>
+              {d.properties.map((p) => {
+                const income = sum(d.payments.filter((x) => byId(d.tenants, x.tenant)?.property === p.id), (x) => x.paid);
+                const costs = sum(d.expenses.filter((x) => x.property === p.id), (x) => x.amount) + sum(d.maintenance.filter((x) => x.property === p.id), (x) => x.cost);
+                return <p key={p.id}>{p.name} · rent {cash(income)} · costs {cash(costs)} · <strong>net {cash(income - costs)}</strong></p>;
+              })}
+              <p>General expenses: {cash(sum(d.expenses.filter((e) => !e.property), (e) => e.amount))}</p>
+              <p>Rent from removed tenants is not included. If a repair is both a maintenance cost and an expense, it counts twice.</p>
+              <button className="add" onClick={() => save(`dwellory-backup-${today}.json`, "application/json", JSON.stringify(d, null, 2))}>Download JSON {cloud ? "export" : "backup"}</button>
+              <button className="add" onClick={() => save("dwellory-reminders.ics", "text/calendar", calendar(d, today))}>Download calendar reminders</button>
             </section>
           )}
-          {page === "Settings" && (cloud ? (
+          {page === "Co-pilot" && <Assistant store={store} />}
+          {page === "Settings" && (cloud ? <>
             <section className="panel">
               <h3>Account</h3>
-              <p>Signed in as {email}.</p>
-              <p>You can export your current records from Reports. Keep export files private; they contain tenant details.</p>
+              <p>Signed in as {email}. Export files from Reports contain tenant details, so keep them private.</p>
               <button onClick={signOut}>Sign out</button>
             </section>
-          ) : (
+            <Team store={store} />
+          </> : (
             <section className="panel">
               <h3>Local demo settings</h3>
               <p>Data is stored in this browser only. Do not enter real tenant personal data.</p>
               <button onClick={() => document.getElementById("restore-file").click()}>Import JSON backup</button>
               <input id="restore-file" type="file" accept="application/json,.json" hidden onChange={restore} />
-              <p>Export a JSON backup from Reports. Keep backup files private; they may contain tenant details.</p>
               <button onClick={() => { if (confirm("Reset demo data? This replaces all local records.")) store.reset(); }}>Reset sample data</button>
             </section>
           ))}
-          <footer>{cloud ? "Dwellory" : "Dwellory · Local prototype · Sample data only"}</footer>
+          <footer>{cloud ? "Dwellory" : "Dwellory · Local demo · Sample data only"}</footer>
         </article>
       </main>
-      {form && <Form type={form} properties={d.properties} cloud={cloud} close={() => setForm("")} save={async (record) => { if ((await store.add(KINDS[form], record)) !== false) setForm(""); }} />}
-    </div>
-  );
-}
-
-function Property({ p, del }) {
-  return (
-    <div className="property">
-      <Building2 />
-      <div><b>{p.name}</b><small>{p.address} · {p.occupied}/{p.units} occupied</small></div>
-      <strong>{cash(p.value)}</strong>
-      <button aria-label="Delete property" onClick={del}><Trash2 size={14} /></button>
-    </div>
-  );
-}
-
-function Table({ list, prop, paid, del }) {
-  return (
-    <div className="table-wrap">
-      <table>
-        <thead><tr><th>NAME</th><th>PROPERTY / UNIT</th><th>RENT</th><th>STATUS</th><th>ACTION</th></tr></thead>
-        <tbody>
-          {list.map((t) => (
-            <tr key={t.id}>
-              <td>{t.name}</td>
-              <td>{prop(t.property)} · {t.unit}</td>
-              <td>{cash(t.rent)}</td>
-              <td><span className={"status " + t.status.replace(" ", "")}>{t.status}</span></td>
-              <td>
-                <button onClick={() => paid(t)}>{t.status === "Paid" ? "Mark due" : "Mark paid"}</button>
-                <button aria-label="Remove tenant" onClick={() => del(t)}><Trash2 size={13} /></button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Form({ type, properties, cloud, close, save }) {
-  const [f, setF] = useState({ name: "", address: "", units: 1, occupied: 0, value: 0, property: properties[0]?.id ?? "", unit: "", rent: "", status: cloud ? "Unpaid" : "Due soon", title: "", amount: "", date: localDate() });
-  const [busy, setBusy] = useState(false);
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const fields = type === "property" ? [["name", "Name"], ["address", "Address"], ["units", "Units"], ["occupied", "Occupied"], ["value", "Value GYD"]]
-    : type === "tenant" ? [["name", "Tenant name"], ["unit", "Unit"], ["rent", "Rent GYD"]]
-    : type === "maintenance" ? [["title", "Issue"], ["unit", "Unit"]]
-    : [["title", "Expense"], ["amount", "Amount GYD"], ["date", "Date"]];
-
-  async function submit(e) {
-    e.preventDefault();
-    const error = type === "property" ? validateProperty(f) : type === "tenant" ? validateTenant(f, properties) : type === "maintenance" ? validateMaintenance(f, properties) : validateExpense(f);
-    if (error) { alert(error); return; }
-    // The select gives a string; keep the property's own id type (number or UUID).
-    const property = properties.find((p) => String(p.id) === String(f.property))?.id;
-    const record = type === "property" ? { name: f.name, address: f.address, units: +f.units, occupied: +f.occupied, value: +f.value }
-      : type === "tenant" ? { name: f.name, property, unit: f.unit, rent: +f.rent, status: f.status }
-      : type === "maintenance" ? { title: f.title, property, unit: f.unit, status: "Open" }
-      : { title: f.title, amount: +f.amount, date: f.date };
-    setBusy(true);
-    await save(record);
-    setBusy(false);
-  }
-
-  return (
-    <div className="overlay" onClick={close}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="close" aria-label="Close" onClick={close}>×</button>
-        <h2>Add {type}</h2>
-        {fields.map(([k, l]) => (
-          <label key={k}>{l}
-            <input required={["name", "title", "rent", "amount"].includes(k)} type={["units", "occupied", "value", "rent", "amount"].includes(k) ? "number" : k === "date" ? "date" : "text"} min="0" step={["value", "rent", "amount"].includes(k) ? "0.01" : undefined} value={f[k]} onChange={(e) => set(k, e.target.value)} />
-          </label>
-        ))}
-        {["tenant", "maintenance"].includes(type) && (
-          <label>Property
-            <select value={f.property} onChange={(e) => set("property", e.target.value)}>
-              {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
-        )}
-        {type === "tenant" && (
-          <label>Status
-            <select value={f.status} onChange={(e) => set("status", e.target.value)}>
-              {(cloud ? ["Unpaid", "Paid"] : ["Due soon", "Paid", "Overdue"]).map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </label>
-        )}
-        <button className="primary submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-      </form>
+      {form && <Form {...form} close={() => setForm(null)} />}
     </div>
   );
 }

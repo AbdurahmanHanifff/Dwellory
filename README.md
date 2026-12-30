@@ -2,29 +2,26 @@
 
 Responsive property-management web app for independent landlords and property managers.
 
-## Working prototype features
-- Dashboard with portfolio occupancy and rental totals calculated from records
-- Property creation and deletion
-- Tenant directory, search, rent status toggling, and deletion
-- Rent ledger view and expense entry/listing
-- Maintenance request creation, status updates, and deletion
-- Portfolio summary, JSON backup export, and validated backup restore
-- Basic data-shape checks and guardrails against deleting properties with linked tenant or maintenance records
-- Two modes: a browser-local demo (default) and, with Supabase configured, email/password accounts with records stored per owner
-- Sign-up, sign-in, sign-out and password reset in account mode
-- Monthly paid/unpaid rent tracking in account mode
-- Responsive navigation and mobile layout
-- Reusable form and backup validation utilities with Node unit tests
-- GitHub Actions test and build checks
+## Features
+- Properties, tenants, leases, maintenance and expenses: add, edit, delete
+- Rent by due day with arrears, part payments, printable receipts and reversals
+- In-app reminders for overdue rent, ending leases and due maintenance; calendar (.ics) download
+- Per-property rent, cost and net summary; JSON backup/export
+- Local demo mode (default), or accounts with Supabase configured
+
+With accounts only:
+- Sign-up, sign-in and password reset
+- Lease and receipt files (PDF, JPEG, PNG up to 10 MB)
+- Staff access as viewer or manager
+- Optional AI co-pilot, off until you set it up (see `docs/SECURE_BACKEND_SETUP.md`)
 
 ## Backend
-- Supabase/PostgreSQL migrations in `supabase/migrations`, with row-level security and owner-scoped storage policies
-- `tests/db/run.sh` applies them to an empty PostgreSQL database and checks two-account isolation; CI runs it
-- The app uses Supabase when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set
-- Not yet run against a hosted Supabase project
+- Supabase/PostgreSQL migrations in `supabase/migrations`, with row-level security
+- `tests/db/run.sh` applies them to an empty PostgreSQL database and checks account and staff isolation; CI runs it
+- Not yet run against a hosted Supabase project; file upload and the co-pilot function are untested against the real services
 
-## Important current limits
-There is no roles/invitations, record editing, lease management, document upload screen, overdue tracking in account mode, payment collection, notifications or AI. Do not store real tenant data until the checks in `docs/SECURE_BACKEND_SETUP.md` pass on your own project. JSON exports are unencrypted; store them securely.
+## Not included
+Online rent collection, automatic email/SMS reminders, e-signatures and lease drafting need providers you choose and pay for. Do not store real tenant data until the setup checks pass. JSON exports are unencrypted.
 
 ## Development
 Run `npm install`, `npm test`, `npm run dev`; build with `npm run build`. Work on `development`; keep `main` unchanged until owner approval. Production deployment, paid services, real payment integrations, and production data require explicit owner approval. See `docs/SECURE_BACKEND_SETUP.md` before attempting backend setup.

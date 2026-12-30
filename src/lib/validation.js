@@ -32,3 +32,17 @@ export function validateExpense({ title, amount, date }) {
   if (!date || Number.isNaN(Date.parse(date))) return "A valid expense date is required.";
   return "";
 }
+
+export function validateLease({ tenant, start, end, deposit }, tenants) {
+  if (!tenants.some((t) => String(t.id) === String(tenant))) return "Choose an existing tenant.";
+  if (!start) return "Lease start date is required.";
+  if (end && end < start) return "Lease end cannot be before the start.";
+  if (!Number.isFinite(Number(deposit)) || Number(deposit) < 0) return "Deposit cannot be negative.";
+  return "";
+}
+
+export function validatePayment(amount, due, paid) {
+  if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) return "Payment must be greater than zero.";
+  if (Math.round((Number(amount) + paid - due) * 100) > 0) return "That is more than is still owed for this month.";
+  return "";
+}

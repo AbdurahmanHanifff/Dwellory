@@ -1,6 +1,6 @@
 -- Two-account isolation checks. Any failed expectation raises and stops psql.
 \set ON_ERROR_STOP on
-insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@x.com'), ('00000000-0000-0000-0000-00000000000b', 'b@x.com');
 
 -- Runs a statement that must fail.
 create function public.expect_error(statement text) returns void language plpgsql as $$
@@ -54,5 +54,36 @@ reset role;
 set role anon;
 select expect_error('select * from ' || t)
   from unnest(array['properties','tenants','leases','rent_payments','maintenance_requests','expenses']) t;
+reset role;
+
+-- Staff access: A adds B as a viewer, then promotes B to manager.
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
+insert into team_members (member_email, role) values ('b@x.com', 'viewer');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+select expect_count('select count(*) from properties', 1);
+select expect_count($$select count(*) from storage.objects$$, 1);
+select expect_error($$insert into expenses (owner_id, description, amount) values ('00000000-0000-0000-0000-00000000000a', 'x', 1)$$);
+update properties set name = 'viewer edit';
+select expect_count($$select count(*) from properties where name = 'A house'$$, 1);
+-- A viewer cannot promote themselves.
+update team_members set role = 'manager';
+select expect_count($$select count(*) from team_members where role = 'viewer'$$, 1);
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
+update team_members set role = 'manager';
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+insert into expenses (owner_id, description, amount) values ('00000000-0000-0000-0000-00000000000a', 'by manager', 1);
+select expect_error($$update expenses set owner_id = '00000000-0000-0000-0000-00000000000b'$$);
+select expect_error($$insert into team_members (owner_id, member_email) values ('00000000-0000-0000-0000-00000000000a', 'c@x.com')$$);
+
+-- An unconfirmed address gets nothing.
+reset role;
+update auth.users set email_confirmed_at = null where email = 'b@x.com';
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+select expect_count('select count(*) from properties', 0);
 reset role;
 \echo RLS checks passed

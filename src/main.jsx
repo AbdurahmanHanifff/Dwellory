@@ -10,15 +10,15 @@ function LocalApp() {
   return <App store={useLocalStore()} />;
 }
 
-function CloudApp({ email }) {
-  return <App store={useCloudStore(supabase)} email={email} signOut={() => supabase.auth.signOut()} />;
+function CloudApp({ user }) {
+  return <App store={useCloudStore(supabase, user)} email={user.email} signOut={() => supabase.auth.signOut()} />;
 }
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     {supabase ? (
       // Keyed by user so one account's records are never shown to the next.
-      <AuthGate db={supabase}>{(session) => <CloudApp key={session.user.id} email={session.user.email} />}</AuthGate>
+      <AuthGate db={supabase}>{(session) => <CloudApp key={session.user.id} user={session.user} />}</AuthGate>
     ) : (
       <LocalApp />
     )}

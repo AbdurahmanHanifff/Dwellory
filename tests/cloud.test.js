@@ -1,10 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromMaintenance, loadAll, removeRecord, setPaid } from "../src/lib/cloud.js";
-import { localDate, periodMonth } from "../src/lib/dates.js";
+import { attach, loadAll, removeRecord, updateRecord } from "../src/lib/cloud.js";
 
-// Records each call and answers with whatever reply() returns for it.
-function fakeDb(reply) {
+function fakeDb(reply = () => ({ data: [] })) {
   const calls = [];
   return {
     calls,
@@ -12,9 +10,7 @@ function fakeDb(reply) {
       const steps = [];
       const chain = new Proxy({}, {
         get(_, name) {
-          if (name === "then") {
-            return (resolve) => { calls.push({ table, steps }); resolve(reply(table, steps)); };
-          }
+          if (name === "then") return (resolve) => { calls.push({ table, steps }); resolve(reply(table, steps)); };
           return (...args) => { steps.push([name, ...args]); return chain; };
         },
       });
@@ -23,46 +19,30 @@ function fakeDb(reply) {
   };
 }
 
-test("dates use the local calendar day and first of month", () => {
-  const late = new Date(2026, 0, 31, 23, 30);
-  assert.equal(localDate(late), "2026-01-31");
-  assert.equal(periodMonth(late), "2026-01-01");
+test("every load is limited to the chosen workspace", async () => {
+  const db = fakeDb();
+  await loadAll(db, "ws1");
+  assert.equal(db.calls.length, 6);
+  for (const call of db.calls) assert.ok(call.steps.some((s) => s[0] === "eq" && s[1] === "owner_id" && s[2] === "ws1"), call.table);
 });
 
-test("load marks a tenant paid only when the month is paid in full", async () => {
-  const tenant = (id) => ({ id, full_name: id, property_id: "p", unit_label: "1", monthly_rent: "100.00" });
-  const db = fakeDb((table) => ({
-    data: table === "tenants" ? [tenant("full"), tenant("part"), tenant("none")]
-      : table === "rent_payments" ? [{ tenant_id: "full", amount_due: 100, amount_paid: 100 }, { tenant_id: "part", amount_due: 100, amount_paid: 40 }]
-      : [],
-  }));
-  const data = await loadAll(db);
-  assert.deepEqual(data.tenants.map((t) => t.status), ["Paid", "Unpaid", "Unpaid"]);
-  assert.equal(data.tenants[0].rent, 100);
-});
-
-test("a tenant with rent history is ended instead of deleted", async () => {
+test("a tenant with history is ended instead of deleted", async () => {
   const db = fakeDb((_, steps) => (steps[0][0] === "delete" ? { error: { code: "23503" } } : { data: null }));
-  await removeRecord(db, "tenants", "t1");
+  await removeRecord(db, "ws1", "tenants", { id: "t1" });
   assert.deepEqual(db.calls[1].steps[0], ["update", { tenancy_status: "ended" }]);
 });
 
-test("other delete failures are reported", async () => {
-  const db = fakeDb(() => ({ error: { code: "23503" } }));
-  await assert.rejects(removeRecord(db, "properties", "p1"));
-});
-
-test("payment is written once per tenant per month", async () => {
+test("raising rent keeps the old amount for past unrecorded months", async () => {
+  const before = { id: "t1", name: "A", property: "p", unit: "1", rent: 100, dueDay: 1, start: "2000-01-01" };
   const db = fakeDb(() => ({ data: null }));
-  await setPaid(db, { id: "t1", rent: 100 }, true, new Date(2026, 2, 15));
-  const [method, row, options] = db.calls[0].steps[0];
+  await updateRecord(db, "ws1", "tenants", { ...before, rent: 200 }, { tenants: [before], payments: [] });
+  const [method, rows, options] = db.calls[0].steps[0];
   assert.equal(method, "upsert");
-  assert.equal(row.period_month, "2026-03-01");
-  assert.equal(row.amount_paid, 100);
-  assert.equal(options.onConflict, "tenant_id,period_month");
+  assert.ok(rows.length > 100 && rows.every((r) => r.amount_due === 100 && r.owner_id === "ws1"));
+  assert.equal(options.ignoreDuplicates, true);
 });
 
-test("completed maintenance stays completed even when it was urgent", () => {
-  assert.equal(fromMaintenance({ status: "completed", priority: "urgent" }).status, "Completed");
-  assert.equal(fromMaintenance({ status: "open", priority: "urgent" }).status, "Urgent");
+test("attachments are limited to allowed types and sizes", async () => {
+  await assert.rejects(attach({}, "ws", "leases", { id: 1 }, { type: "text/html", size: 1 }), /PDF/);
+  await assert.rejects(attach({}, "ws", "leases", { id: 1 }, { type: "application/pdf", size: 11e6 }), /10 MB/);
 });
