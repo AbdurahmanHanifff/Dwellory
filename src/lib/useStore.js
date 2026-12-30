@@ -1,0 +1,128 @@
+// The two places records can live. Both expose the same actions to the UI.
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as cloud from "./cloud.js";
+import { missingMonths, normalize } from "./ledger.js";
+import { seed } from "./seed.js";
+
+const KEY = "dwellory-local";
+
+function readLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    return normalize(raw && ["properties", "tenants", "maintenance", "expenses"].every((k) => Array.isArray(raw[k])) ? raw : structuredClone(seed));
+  } catch {
+    return normalize(structuredClone(seed));
+  }
+}
+
+const newId = () => Date.now() + Math.floor(Math.random() * 1000);
+
+export function useLocalStore() {
+  const [data, setData] = useState(readLocal);
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
+  }, [data]);
+
+  return {
+    cloud: false, canWrite: true, data, loading: false, error: "",
+    add: async (kind, record) => setData((v) => ({ ...v, [kind]: [{ ...record, id: newId() }, ...v[kind]] })),
+    update: async (kind, record) => setData((v) => {
+      let payments = v.payments;
+      if (kind === "tenants") {
+        const before = v.tenants.find((t) => t.id === record.id);
+        if (before.rent !== record.rent) payments = [...payments, ...missingMonths(before, payments).map((month) => ({ id: newId(), tenant: before.id, month, due: before.rent, paid: 0, method: "manual", reference: "", paidOn: "" }))];
+      }
+      return { ...v, payments, [kind]: (kind === "payments" ? payments : v[kind]).map((x) => (x.id === record.id ? record : x)) };
+    }),
+    remove: async (kind, record) => setData((v) => {
+      const next = { ...v, [kind]: v[kind].filter((x) => x.id !== record.id) };
+      if (kind === "tenants") {
+        next.leases = v.leases.filter((l) => l.tenant !== record.id);
+        next.payments = v.payments.filter((p) => p.tenant !== record.id);
+      }
+      return next;
+    }),
+    savePayment: async (payment) => setData((v) => ({
+      ...v,
+      payments: [{ ...payment, id: payment.id ?? newId() }, ...v.payments.filter((p) => !(p.tenant === payment.tenant && p.month === payment.month))],
+    })),
+    replace: (next) => setData(normalize(next)),
+    reset: () => setData(normalize(structuredClone(seed))),
+  };
+}
+
+const empty = { properties: [], tenants: [], leases: [], payments: [], maintenance: [], expenses: [] };
+
+export function useCloudStore(db, user) {
+  const [data, setData] = useState(empty);
+  const [team, setTeam] = useState([]);
+  const [ws, setWs] = useState(user.id);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const current = useRef(ws);
+  current.current = ws;
+
+  const refresh = useCallback(async () => {
+    try {
+      const [records, members] = await Promise.all([cloud.loadAll(db, ws), cloud.loadTeam(db)]);
+      if (current.current !== ws) return; // the workspace was switched while loading
+      setData(records);
+      setTeam(members);
+      setError("");
+    } catch (e) {
+      setError(cloud.friendlyError(e));
+    } finally {
+      if (current.current === ws) setLoading(false);
+    }
+  }, [db, ws]);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  // Returns false on failure so a form can stay open with what was typed.
+  const run = async (write) => {
+    try {
+      await write();
+    } catch (e) {
+      alert(cloud.friendlyError(e));
+      return false;
+    }
+    await refresh();
+    return true;
+  };
+
+  const email = user.email.toLowerCase();
+  const memberships = team.filter((m) => m.member_email === email && m.owner_id !== user.id);
+  const role = ws === user.id ? "owner" : memberships.find((m) => m.owner_id === ws)?.role;
+
+  return {
+    cloud: true, data, loading, error, role,
+    canWrite: role === "owner" || role === "manager",
+    workspace: ws,
+    workspaces: [{ id: user.id, label: "My portfolio" }, ...memberships.map((m) => ({ id: m.owner_id, label: m.owner_email }))],
+    switchWorkspace: (id) => { if (id !== ws) { setData(empty); setLoading(true); setWs(id); } },
+    team: team.filter((m) => m.owner_id === user.id),
+    invite: (address, as) => run(() => cloud.invite(db, user.id, address, as)),
+    uninvite: (id) => run(() => cloud.uninvite(db, id)),
+    add: (kind, record) => run(() => cloud.addRecord(db, ws, kind, record)),
+    update: (kind, record) => run(() => cloud.updateRecord(db, ws, kind, record, data)),
+    remove: (kind, record) => run(() => cloud.removeRecord(db, ws, kind, record)),
+    savePayment: (payment) => run(() => cloud.savePayment(db, ws, payment)),
+    attach: (kind, record, file) => run(() => cloud.attach(db, ws, kind, record, file)),
+    openDocument: async (path) => {
+      // Open the tab inside the click so it is not blocked, then point it at the file.
+      const tab = window.open("", "_blank");
+      try {
+        const url = await cloud.documentUrl(db, path);
+        if (tab) { tab.opener = null; tab.location = url; }
+      } catch (e) {
+        tab?.close();
+        alert(cloud.friendlyError(e));
+      }
+    },
+    ask: async (question) => {
+      const { data: reply, error: failed } = await db.functions.invoke("assistant", { body: { question, workspace: ws } });
+      if (failed) throw new Error((await failed.context?.json?.().catch(() => null))?.error || "The assistant is not set up yet.");
+      return reply.answer;
+    },
+  };
+}

@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { attach, loadAll, removeRecord, updateRecord } from "../src/lib/cloud.js";
+
+function fakeDb(reply = () => ({ data: [] })) {
+  const calls = [];
+  return {
+    calls,
+    from(table) {
+      const steps = [];
+      const chain = new Proxy({}, {
+        get(_, name) {
+          if (name === "then") return (resolve) => { calls.push({ table, steps }); resolve(reply(table, steps)); };
+          return (...args) => { steps.push([name, ...args]); return chain; };
+        },
+      });
+      return chain;
+    },
+  };
+}
+
+test("every load is limited to the chosen workspace", async () => {
+  const db = fakeDb();
+  await loadAll(db, "ws1");
+  assert.equal(db.calls.length, 6);
+  for (const call of db.calls) assert.ok(call.steps.some((s) => s[0] === "eq" && s[1] === "owner_id" && s[2] === "ws1"), call.table);
+});
+
+test("a tenant with history is ended instead of deleted", async () => {
+  const db = fakeDb((_, steps) => (steps[0][0] === "delete" ? { error: { code: "23503" } } : { data: null }));
+  await removeRecord(db, "ws1", "tenants", { id: "t1" });
+  assert.deepEqual(db.calls[1].steps[0], ["update", { tenancy_status: "ended" }]);
+});
+
+test("raising rent keeps the old amount for past unrecorded months", async () => {
+  const before = { id: "t1", name: "A", property: "p", unit: "1", rent: 100, dueDay: 1, start: "2000-01-01" };
+  const db = fakeDb(() => ({ data: null }));
+  await updateRecord(db, "ws1", "tenants", { ...before, rent: 200 }, { tenants: [before], payments: [] });
+  const [method, rows, options] = db.calls[0].steps[0];
+  assert.equal(method, "upsert");
+  assert.ok(rows.length > 100 && rows.every((r) => r.amount_due === 100 && r.owner_id === "ws1"));
+  assert.equal(options.ignoreDuplicates, true);
+});
+
+test("attachments are limited to allowed types and sizes", async () => {
+  await assert.rejects(attach({}, "ws", "leases", { id: 1 }, { type: "text/html", size: 1 }), /PDF/);
+  await assert.rejects(attach({}, "ws", "leases", { id: 1 }, { type: "application/pdf", size: 11e6 }), /10 MB/);
+});

@@ -1,0 +1,74 @@
+// Optional portfolio assistant. Off until both secrets are set:
+//   ANTHROPIC_API_KEY   a paid API key, billed to you
+//   ASSISTANT_EMAILS    comma-separated accounts allowed to spend it
+// Only totals are sent to the model: no names, contacts, addresses or notes.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  const allowed = (Deno.env.get("ASSISTANT_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+  if (!key || !allowed.length) return reply({ error: "The assistant is not set up yet." }, 503);
+
+  // The caller's own session, so row-level security applies to every read.
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data: { user } } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace("Bearer ", ""));
+  if (!user) return reply({ error: "Sign in first." }, 401);
+  if (!allowed.includes((user.email ?? "").toLowerCase())) return reply({ error: "This account is not allowed to use the assistant." }, 403);
+
+  const { question, workspace } = await req.json().catch(() => ({}));
+  if (typeof question !== "string" || !question.trim() || question.length > 1000 || typeof workspace !== "string") return reply({ error: "Ask a question of up to 1000 characters." }, 400);
+
+  const read = async (table: string, columns: string) => {
+    const { data, error } = await db.from(table).select(columns).eq("owner_id", workspace).limit(1000);
+    if (error) throw error;
+    return data as unknown as Record<string, any>[];
+  };
+  try {
+    const month = `${new Date().toISOString().slice(0, 7)}-01`;
+    const [properties, tenants, payments, jobs, expenses] = await Promise.all([
+      read("properties", "unit_count,occupied_units"),
+      read("tenants", "monthly_rent,tenancy_status"),
+      read("rent_payments", "period_month,amount_due,amount_paid"),
+      read("maintenance_requests", "status,priority"),
+      read("expenses", "category,amount,expense_date"),
+    ]);
+    const add = (rows: Record<string, any>[], column: string) => rows.reduce((s, r) => s + Number(r[column]), 0);
+    const thisMonth = payments.filter((p) => p.period_month === month);
+    const byCategory: Record<string, number> = {};
+    for (const e of expenses) byCategory[e.category] = (byCategory[e.category] ?? 0) + Number(e.amount);
+    const totals = {
+      currency: "GYD", month,
+      properties: properties.length, units: add(properties, "unit_count"), occupied: add(properties, "occupied_units"),
+      activeTenants: tenants.filter((t) => t.tenancy_status !== "ended").length,
+      monthlyRentRoll: add(tenants.filter((t) => t.tenancy_status !== "ended"), "monthly_rent"),
+      recordedPaidThisMonth: add(thisMonth, "amount_paid"),
+      openMaintenance: jobs.filter((j) => !["completed", "cancelled"].includes(j.status)).length,
+      urgentMaintenance: jobs.filter((j) => j.priority === "urgent" && j.status !== "completed").length,
+      expensesAllTimeByCategory: byCategory,
+    };
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: Deno.env.get("ASSISTANT_MODEL") ?? "claude-sonnet-5-6",
+        max_tokens: 700,
+        system: "You help a landlord understand their portfolio. Use only the totals given and say when they are not enough. Do not give legal or tax advice. Answer briefly in plain text.",
+        messages: [{ role: "user", content: `Portfolio totals: ${JSON.stringify(totals)}\n\nQuestion: ${question}` }],
+      }),
+    });
+    if (!res.ok) return reply({ error: "The assistant could not answer just now." }, 502);
+    const out = await res.json();
+    return reply({ answer: out.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n") });
+  } catch {
+    return reply({ error: "Could not read your records." }, 500);
+  }
+});

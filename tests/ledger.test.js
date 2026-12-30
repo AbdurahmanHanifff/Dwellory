@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { localDate, periodMonth } from "../src/lib/dates.js";
+import { calendar, monthsBetween, normalize, reminders, rentState } from "../src/lib/ledger.js";
+import { receiptHtml } from "../src/lib/receipt.js";
+import { validatePayment } from "../src/lib/validation.js";
+
+const tenant = { id: 1, name: "A, B", rent: 100, dueDay: 5, start: "2026-01-15" };
+const paid = (month, amount) => ({ tenant: 1, month, due: 100, paid: amount });
+
+test("dates use the local calendar day", () => {
+  const late = new Date(2026, 0, 31, 23, 30);
+  assert.equal(localDate(late), "2026-01-31");
+  assert.equal(periodMonth(late), "2026-01-01");
+});
+
+test("months cross a year end", () => {
+  assert.deepEqual(monthsBetween("2025-11-20", "2026-01-02"), ["2025-11-01", "2025-12-01", "2026-01-01"]);
+});
+
+test("rent status follows the due day and carries arrears", () => {
+  assert.equal(rentState(tenant, [], "2026-01-05").status, "Due soon");
+  assert.equal(rentState(tenant, [], "2026-01-06").status, "Overdue");
+  assert.equal(rentState(tenant, [paid("2026-01-01", 40)], "2026-01-03").status, "Part paid");
+  assert.equal(rentState(tenant, [paid("2026-01-01", 100)], "2026-01-20").status, "Paid");
+  const march = rentState(tenant, [paid("2026-01-01", 100), paid("2026-03-01", 100)], "2026-03-10");
+  assert.equal(march.balance, 100);
+  assert.equal(march.status, "Overdue");
+  assert.equal(rentState(tenant, [], "2025-12-30").status, "Not started");
+});
+
+test("overpayment is refused", () => {
+  assert.equal(validatePayment(60, 100, 40), "");
+  assert.match(validatePayment(61, 100, 40), /more/);
+});
+
+test("reminders and calendar cover rent, leases and jobs", () => {
+  const data = {
+    tenants: [tenant], payments: [],
+    leases: [{ id: 2, tenant: 1, status: "active", end: "2026-02-01" }],
+    maintenance: [{ id: 3, title: "Roof", status: "open", dueDate: "2026-01-08" }],
+  };
+  assert.deepEqual(reminders(data, "2026-01-10").map((r) => r.kind), ["Overdue rent", "Lease ending", "Maintenance due"]);
+  const ics = calendar(data, "2026-01-10");
+  assert.match(ics, /DTSTART;VALUE=DATE:20260205/);
+  assert.match(ics, /Rent due: A\\, B/);
+});
+
+test("old demo data is upgraded", () => {
+  const data = normalize({ properties: [], tenants: [{ id: 9, rent: 50, status: "Paid" }], maintenance: [{ status: "Urgent" }], expenses: [{}] }, "2026-03-09");
+  assert.equal(data.payments[0].paid, 50);
+  assert.equal(data.maintenance[0].status, "open");
+  assert.equal(data.maintenance[0].priority, "urgent");
+  assert.deepEqual(data.leases, []);
+});
+
+test("receipts escape record text", () => {
+  assert.doesNotMatch(receiptHtml([["Tenant", "<script>x</script>"]]), /<script>/);
+});
