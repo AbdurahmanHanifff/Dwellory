@@ -22,6 +22,10 @@ export function monthRecord(tenant, payments, month) {
 
 export function rentState(tenant, payments, today = localDate()) {
   const month = monthOf(today);
+  // A future tenancy must not create current-month rent or arrears before it starts.
+  if (tenant.start && tenant.start > today) {
+    return { month, due: 0, paid: 0, balance: 0, status: "Not started" };
+  }
   const { due, paid } = monthRecord(tenant, payments, month);
   const lateNow = Number(today.slice(8, 10)) > tenant.dueDay;
   let balance = 0;
