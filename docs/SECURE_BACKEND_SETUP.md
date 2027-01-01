@@ -14,7 +14,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 - Automatic updated_at timestamps.
 - No anonymous table grants or service-role secret in client config
 - Private Supabase Storage buckets with owner-folder RLS for private lease/receipt files and seller/listing-scoped listing media (JPG/PNG/WebP/MP4, up to 20 MiB each)
-- Global marketplace tables for country-aware listings, organizations, memberships, media, favourites, saved searches, enquiries and reports; public discovery uses a safe view that omits seller IDs and masks non-exact coordinates
+- Global marketplace tables for country-aware listings, organizations, memberships, media, favourites, saved searches, enquiries and reports; public discovery uses a safe view that omits seller IDs and all precise address/coordinate fields; the public views use security-invoker RLS and column-level grants
 - Marketplace sellers can submit listings and media for review but cannot self-publish or self-verify; an administrator-only Edge Function controls publishing and media approval
 
 ## Setup
