@@ -98,7 +98,7 @@ test("attachments reject content that does not match the declared MIME type", as
     /contents do not match/i,
   );
   await assert.rejects(
-    attach(db, "ws1", "leases", { id: "lease-2" }, { type: "application/pdf", size: 100 }),
+    attach(db, "ws1", "leases", { id: "lease-2" }, fakeFile("application/pdf", [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])),
     /could not be verified/i,
   );
 });
@@ -106,7 +106,7 @@ test("attachments reject content that does not match the declared MIME type", as
 test("unsupported attachment types are rejected before storage is touched", async () => {
   const db = { storage: { from: () => { throw new Error("storage should not be called"); } } };
   await assert.rejects(
-    attach(db, "ws1", "properties", { id: "p1" }, { type: "application/pdf", size: 100 }),
+    attach(db, "ws1", "properties", { id: "p1" }, fakeFile("application/pdf", [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])),
     /only supported for leases and expenses/i,
   );
 });
@@ -119,7 +119,7 @@ test("a successful upload is removed when no matching record was updated", async
     remove: async (paths) => { removed.push(...paths); return { data: [], error: null }; },
   }) };
   await assert.rejects(
-    attach(db, "ws1", "leases", { id: "missing-lease" }, { type: "application/pdf", size: 100 }),
+    attach(db, "ws1", "leases", { id: "missing-lease" }, fakeFile("application/pdf", [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])),
     (error) => error?.code === "PGRST116",
   );
   assert.equal(removed.length, 1);
