@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 export default function Form({ title, fields, initial, check, save, close }) {
   const [f, setF] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const box = useRef(null);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
@@ -14,13 +15,14 @@ export default function Form({ title, fields, initial, check, save, close }) {
     return () => before?.focus?.();
   }, []);
 
-  const dismiss = () => { if (!busy) close(); };
+  const dismiss = () => { if (!busyRef.current) close(); };
 
   async function submit(e) {
     e.preventDefault();
     const error = check(f);
     if (error) return alert(error);
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const ok = await save(f);
@@ -28,6 +30,7 @@ export default function Form({ title, fields, initial, check, save, close }) {
     } catch (err) {
       alert(err?.message || "Could not save this record. Please try again.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
