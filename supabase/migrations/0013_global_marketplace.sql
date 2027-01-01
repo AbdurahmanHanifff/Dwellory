@@ -196,14 +196,14 @@ create trigger marketplace_media_trusted_fields before update on public.marketpl
 for each row execute function public.marketplace_guard_media_moderation();
 
 create function public.marketplace_guard_media_path() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if new.object_path not like 'listings/' || new.listing_id::text || '/%' then
     raise exception 'Listing media must use a listing-scoped object path';
   end if;
   return new;
 end;
-$;
+$$;
 create trigger marketplace_media_path_guard before insert or update on public.marketplace_listing_media
 for each row execute function public.marketplace_guard_media_path();
 
