@@ -36,8 +36,12 @@ Deno.serve(async (req) => {
   if (!allowed.includes((user.email ?? "").toLowerCase())) return reply({ error: "This account is not allowed to use the assistant." }, 403);
 
   const body = await req.json().catch(() => null);
-  const { question, workspace } = body ?? {};
-  if (!body || typeof question !== "string" || !question.trim() || question.length > 1000 || typeof workspace !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspace)) return reply({ error: "Ask a question of up to 1000 characters." }, 400);
+  const { question, workspace, month } = body ?? {};
+  if (!body || typeof question !== "string" || !question.trim() || question.length > 1000
+    || typeof workspace !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspace)
+    || typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month)) {
+    return reply({ error: "Ask a question of up to 1000 characters." }, 400);
+  }
 
   // Check workspace membership before making a billable third-party request.
   const { data: canRead, error: accessError } = await db.rpc("has_access", {
@@ -64,7 +68,8 @@ Deno.serve(async (req) => {
     }
   };
   try {
-    const month = `${new Date().toISOString().slice(0, 7)}-01`;
+    // Use the browser's local calendar month; UTC may already be on the next month.
+    const reportMonth = month;
     const [properties, tenants, payments, jobs, expenses] = await Promise.all([
       read("properties", "unit_count,occupied_units"),
       read("tenants", "monthly_rent,tenancy_status"),
@@ -73,11 +78,11 @@ Deno.serve(async (req) => {
       read("expenses", "category,amount,expense_date"),
     ]);
     const add = (rows: Record<string, any>[], column: string) => rows.reduce((s, r) => s + Number(r[column]), 0);
-    const thisMonth = payments.filter((p) => p.period_month === month);
+    const thisMonth = payments.filter((p) => p.period_month === reportMonth);
     const byCategory: Record<string, number> = {};
     for (const e of expenses) byCategory[e.category] = (byCategory[e.category] ?? 0) + Number(e.amount);
     const totals = {
-      currency: "GYD", month,
+      currency: "GYD", month: reportMonth,
       properties: properties.length, units: add(properties, "unit_count"), occupied: add(properties, "occupied_units"),
       activeTenants: tenants.filter((t) => t.tenancy_status !== "ended").length,
       monthlyRentRoll: add(tenants.filter((t) => t.tenancy_status !== "ended"), "monthly_rent"),
