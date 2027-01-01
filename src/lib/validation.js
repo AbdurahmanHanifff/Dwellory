@@ -1,5 +1,8 @@
 const text = (v) => typeof v === "string";
 const number = (v) => typeof v === "number" && Number.isFinite(v);
+const MAX_NUMERIC_12_2 = 9_999_999_999.99;
+const MAX_NUMERIC_14_2 = 999_999_999_999.99;
+const MAX_INTEGER = 2_147_483_647;
 
 // Validate the actual Gregorian calendar date, not just its YYYY-MM-DD shape.
 // Date.parse alone normalizes impossible dates such as February 31.
@@ -19,22 +22,22 @@ const date = (v) => {
 // newer app versions to be absent from older backups.
 const SHAPES = {
   properties: (p) => text(p.name) && !!p.name.trim()
-    && Number.isInteger(p.units) && p.units > 0
+    && Number.isInteger(p.units) && p.units > 0 && p.units <= MAX_INTEGER
     && Number.isInteger(p.occupied) && p.occupied >= 0 && p.occupied <= p.units
-    && (p.value === undefined || (number(p.value) && p.value >= 0))
+    && (p.value === undefined || (number(p.value) && p.value >= 0 && p.value <= MAX_NUMERIC_14_2))
     && (p.address === undefined || (text(p.address) && p.address.length <= 500)),
-  tenants: (t) => text(t.name) && !!t.name.trim() && number(t.rent) && t.rent > 0
+  tenants: (t) => text(t.name) && !!t.name.trim() && number(t.rent) && t.rent > 0 && t.rent <= MAX_NUMERIC_12_2
     && (t.dueDay === undefined || (Number.isInteger(t.dueDay) && t.dueDay >= 1 && t.dueDay <= 28))
     && (t.start === undefined || date(t.start)) && (!t.ended || date(t.ended)),
   maintenance: (m) => text(m.title) && !!m.title.trim()
-    && (m.cost === undefined || (number(m.cost) && m.cost >= 0))
+    && (m.cost === undefined || (number(m.cost) && m.cost >= 0 && m.cost <= MAX_NUMERIC_12_2))
     && (!m.dueDate || date(m.dueDate)),
-  expenses: (e) => text(e.title) && !!e.title.trim() && number(e.amount) && e.amount > 0
+  expenses: (e) => text(e.title) && !!e.title.trim() && number(e.amount) && e.amount > 0 && e.amount <= MAX_NUMERIC_12_2
     && (!e.date || date(e.date)),
   leases: (l) => date(l.start) && (!l.end || (date(l.end) && l.end >= l.start))
-    && (l.deposit === undefined || (number(l.deposit) && l.deposit >= 0)),
+    && (l.deposit === undefined || (number(l.deposit) && l.deposit >= 0 && l.deposit <= MAX_NUMERIC_12_2)),
   payments: (p) => date(p.month) && p.month.endsWith("-01")
-    && number(p.due) && p.due >= 0 && number(p.paid) && p.paid >= 0 && p.paid <= p.due,
+    && number(p.due) && p.due >= 0 && p.due <= MAX_NUMERIC_12_2 && number(p.paid) && p.paid >= 0 && p.paid <= p.due,
 };
 const OPTIONAL = ["leases", "payments"];
 
@@ -92,10 +95,11 @@ export function isValidBackup(value) {
 
 export function validateProperty({ name, address, units, occupied, value }) {
   if (!String(name ?? "").trim()) return "Property name is required.";
+  if (String(name ?? "").trim().length > 120) return "Property name must be 120 characters or fewer.";
   if (String(address ?? "").length > 500) return "Address is too long.";
-  if (!Number.isInteger(Number(units)) || Number(units) < 1) return "Units must be a positive whole number.";
+  if (!Number.isInteger(Number(units)) || Number(units) < 1 || Number(units) > MAX_INTEGER) return "Units must be a positive whole number within the supported limit.";
   if (!Number.isInteger(Number(occupied)) || Number(occupied) < 0 || Number(occupied) > Number(units)) return "Occupied units must be a whole number between zero and total units.";
-  if (!Number.isFinite(Number(value)) || Number(value) < 0) return "Property value cannot be negative.";
+  if (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > MAX_NUMERIC_14_2) return "Property value is outside the supported range.";
   return "";
 }
 
@@ -103,7 +107,7 @@ export function validateTenant({ name, unit, rent, property }, properties) {
   if (!String(name ?? "").trim()) return "Tenant name is required.";
   if (!String(unit ?? "").trim()) return "Unit is required.";
   if (!properties.some((p) => String(p.id) === String(property))) return "Choose an existing property.";
-  if (!Number.isFinite(Number(rent)) || Number(rent) <= 0) return "Rent must be greater than zero.";
+  if (!Number.isFinite(Number(rent)) || Number(rent) <= 0 || Number(rent) > MAX_NUMERIC_12_2) return "Rent must be greater than zero and within the supported range.";
   return "";
 }
 
@@ -125,7 +129,7 @@ export function validateLease({ tenant, start, end, deposit }, tenants) {
   if (!date(start)) return "Lease start date is required.";
   if (end && !date(end)) return "Lease end must be a valid date.";
   if (end && end < start) return "Lease end cannot be before the start.";
-  if (!Number.isFinite(Number(deposit)) || Number(deposit) < 0) return "Deposit cannot be negative.";
+  if (!Number.isFinite(Number(deposit)) || Number(deposit) < 0 || Number(deposit) > MAX_NUMERIC_12_2) return "Deposit is outside the supported range.";
   return "";
 }
 
@@ -137,7 +141,7 @@ export function validateMoveOut(moveOutDate, start, today) {
 }
 
 export function validatePayment(amount, due, paid) {
-  if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) return "Payment must be greater than zero.";
+  if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || Number(amount) > MAX_NUMERIC_12_2) return "Payment must be greater than zero and within the supported range.";
   if (Math.round((Number(amount) + paid - due) * 100) > 0) return "That is more than is still owed for this month.";
   return "";
 }
