@@ -38,13 +38,52 @@ const SHAPES = {
 };
 const OPTIONAL = ["leases", "payments"];
 
+const validId = (id) => (typeof id === "string" && !!id.trim())
+  || (typeof id === "number" && Number.isFinite(id));
+
 export function isValidBackup(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  return Object.entries(SHAPES).every(([key, ok]) => {
+  const records = {};
+
+  for (const [key, ok] of Object.entries(SHAPES)) {
     const list = value[key];
-    if (list === undefined) return OPTIONAL.includes(key);
-    return Array.isArray(list) && list.every((item) => item && typeof item === "object" && !Array.isArray(item) && ok(item));
-  });
+    if (list === undefined) {
+      if (!OPTIONAL.includes(key)) return false;
+      records[key] = [];
+      continue;
+    }
+    if (!Array.isArray(list)) return false;
+    const ids = new Set();
+    for (const item of list) {
+      if (!item || typeof item !== "object" || Array.isArray(item) || !validId(item.id) || !ok(item)) return false;
+      const id = String(item.id);
+      if (ids.has(id)) return false;
+      ids.add(id);
+    }
+    records[key] = list;
+  }
+
+  // Reject broken references before replacing a user's existing local records.
+  const propertyIds = new Set(records.properties.map((p) => String(p.id)));
+  const tenantsById = new Map(records.tenants.map((t) => [String(t.id), t]));
+  const tenantIds = new Set(tenantsById.keys());
+  const referencesProperty = (id) => validId(id) && propertyIds.has(String(id));
+  const referencesTenant = (id) => validId(id) && tenantIds.has(String(id));
+
+  if (!records.tenants.every((t) => referencesProperty(t.property))) return false;
+  if (!records.maintenance.every((m) => referencesProperty(m.property))) return false;
+  if (!records.expenses.every((e) => e.property === undefined || e.property === null || e.property === "" || referencesProperty(e.property))) return false;
+  if (!records.leases.every((l) => referencesTenant(l.tenant)
+    && (l.property === undefined || String(l.property) === String(tenantsById.get(String(l.tenant)).property)))) return false;
+  if (!records.payments.every((p) => referencesTenant(p.tenant))) return false;
+
+  const months = new Set();
+  for (const payment of records.payments) {
+    const key = String(payment.tenant) + ":" + payment.month;
+    if (months.has(key)) return false;
+    months.add(key);
+  }
+  return true;
 }
 
 export function validateProperty({ name, address, units, occupied, value }) {
