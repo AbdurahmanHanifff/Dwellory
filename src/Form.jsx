@@ -18,10 +18,16 @@ export default function Form({ title, fields, initial, check, save, close }) {
     e.preventDefault();
     const error = check(f);
     if (error) return alert(error);
+    if (busy) return;
     setBusy(true);
-    const ok = await save(f);
-    setBusy(false);
-    if (ok !== false) close();
+    try {
+      const ok = await save(f);
+      if (ok !== false) close();
+    } catch (err) {
+      alert(err?.message || "Could not save this record. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function handleKeyDown(e) {
