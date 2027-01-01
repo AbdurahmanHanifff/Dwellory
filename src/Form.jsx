@@ -24,8 +24,34 @@ export default function Form({ title, fields, initial, check, save, close }) {
     if (ok !== false) close();
   }
 
+  function handleKeyDown(e) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const focusable = [...(box.current?.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ) || [])].filter((el) => el.getClientRects().length > 0);
+    if (!focusable.length) {
+      e.preventDefault();
+      box.current?.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   return (
-    <div className="overlay" onClick={close} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+    <div className="overlay" onClick={close} onKeyDown={handleKeyDown}>
       <form ref={box} role="dialog" aria-modal="true" aria-label={title} onSubmit={submit} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="close" aria-label="Close" onClick={close}>×</button>
         <h2>{title}</h2>
