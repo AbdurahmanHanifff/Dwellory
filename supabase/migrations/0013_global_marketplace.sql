@@ -294,7 +294,7 @@ with check (
     where o.id=organization_id and (
       o.owner_id=(select auth.uid()) or exists(
         select 1 from public.marketplace_organization_members m
-        where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null
+        where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null and m.member_role in ('admin','manager','agent')
       )
     )
   ))
@@ -307,11 +307,38 @@ for select to anon,authenticated using (moderation_status='approved' and exists(
 create policy marketplace_media_seller_read on public.marketplace_listing_media
 for select to authenticated using (seller_id=(select auth.uid()));
 create policy marketplace_media_seller_insert on public.marketplace_listing_media
-for insert to authenticated with check (seller_id=(select auth.uid()) and moderation_status='pending' and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid()) and l.status in ('draft','pending_review','published')));
+for insert to authenticated with check (
+  seller_id=(select auth.uid()) and moderation_status='pending'
+  and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())
+    and l.status in ('draft','pending_review','published')
+    and (l.organization_id is null or exists(
+      select 1 from public.marketplace_organizations o where o.id=l.organization_id and (
+        o.owner_id=(select auth.uid()) or exists(select 1 from public.marketplace_organization_members m
+          where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null and m.member_role in ('admin','manager','agent'))
+      )
+    ))
+  )
+);
 create policy marketplace_media_seller_update on public.marketplace_listing_media
-for update to authenticated using (seller_id=(select auth.uid())) with check (seller_id=(select auth.uid()));
+for update to authenticated using (seller_id=(select auth.uid()) and exists(
+  select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())
+    and (l.organization_id is null or exists(
+      select 1 from public.marketplace_organizations o where o.id=l.organization_id and (
+        o.owner_id=(select auth.uid()) or exists(select 1 from public.marketplace_organization_members m
+          where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null and m.member_role in ('admin','manager','agent'))
+      )
+    ))
+)) with check (seller_id=(select auth.uid()));
 create policy marketplace_media_seller_delete on public.marketplace_listing_media
-for delete to authenticated using (seller_id=(select auth.uid()));
+for delete to authenticated using (seller_id=(select auth.uid()) and exists(
+  select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())
+    and (l.organization_id is null or exists(
+      select 1 from public.marketplace_organizations o where o.id=l.organization_id and (
+        o.owner_id=(select auth.uid()) or exists(select 1 from public.marketplace_organization_members m
+          where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null and m.member_role in ('admin','manager','agent'))
+      )
+    ))
+));
 
 create policy marketplace_favorites_owner_all on public.marketplace_favorites
 for all to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
