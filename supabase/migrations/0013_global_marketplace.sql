@@ -124,8 +124,8 @@ create index marketplace_saved_searches_user_idx on public.marketplace_saved_sea
 -- Safe public projection: never expose seller UUIDs or private/exact coordinates through public search.
 create view public.marketplace_public_listings with (security_barrier=true) as
 select id,country_code,region,locality,address_display,
-  case when location_precision='exact' then location_lat else null end as location_lat,
-  case when location_precision='exact' then location_lng else null end as location_lng,
+  case when location_precision='approximate' then location_lat else null end as location_lat,
+  case when location_precision='approximate' then location_lng else null end as location_lng,
   purpose,property_type,title,description,price_amount,currency_code,price_period,
   bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,
   verification_status,published_at,expires_at
@@ -141,7 +141,7 @@ end;
 $$;
 
 create function public.marketplace_guard_trusted_fields() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if current_user <> 'service_role' then
     if tg_op = 'INSERT' and new.verification_status <> 'unverified' then
@@ -158,7 +158,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create function public.marketplace_guard_organization_verification() returns trigger
 language plpgsql set search_path = '' as $$
