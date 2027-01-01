@@ -14,7 +14,7 @@ const cash = (n) => new Intl.NumberFormat("en-GY", { style: "currency", currency
 const NAV = [["Overview", LayoutDashboard], ["Properties", Building2], ["Tenants", Users], ["Leases", FileText], ["Rent & finances", Wallet], ["Maintenance", Wrench], ["Reports", BarChart3], ["Settings", Settings]];
 const METHODS = [["cash", "Cash"], ["bank_transfer", "Bank transfer"], ["manual", "Recorded manually"], ["other", "Other"]];
 const PRIORITIES = [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]];
-const JOB_STATUSES = [["open", "Open"], ["scheduled", "Scheduled"], ["in_progress", "In progress"], ["completed", "Completed"]];
+const JOB_STATUSES = [["open", "Open"], ["scheduled", "Scheduled"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"]];
 const LEASE_STATUSES = [["draft", "Draft"], ["active", "Active"], ["expired", "Expired"], ["terminated", "Terminated"]];
 const CATEGORIES = ["repairs", "utilities", "insurance", "tax", "management", "supplies", "other"].map((c) => [c, c[0].toUpperCase() + c.slice(1)]);
 const NOUNS = { properties: "property", tenants: "tenant", leases: "lease", maintenance: "maintenance", expenses: "expense" };
@@ -203,7 +203,7 @@ export default function App({ store, email, signOut }) {
     <p key={m.id}>
       {m.title} · {prop(m.property)}{m.unit ? " / " + m.unit : ""} · {label(PRIORITIES, m.priority)}{m.dueDate ? " · due " + m.dueDate : ""}{m.cost ? " · " + cash(m.cost) : ""}
       <span className="status">{label(JOB_STATUSES, m.status)}</span>
-      {canWrite && <button onClick={() => store.update("maintenance", { ...m, status: m.status === "completed" ? "open" : "completed" })}>{m.status === "completed" ? "Reopen" : "Complete"}</button>}
+      {canWrite && <button onClick={() => store.update("maintenance", { ...m, status: m.status === "completed" || m.status === "cancelled" ? "open" : "completed" })}>{m.status === "completed" || m.status === "cancelled" ? "Reopen" : "Complete"}</button>}
       {actions("maintenance", m)}
     </p>
   ));
