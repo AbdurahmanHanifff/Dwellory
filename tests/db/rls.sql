@@ -283,4 +283,5 @@ select expect_count('select count(*) from marketplace_listing_media',0);
 select expect_error('select * from marketplace_favorites');
 select expect_error('select * from marketplace_enquiries');
 select expect_error('select * from marketplace_reports');
+select expect_error('select seller_id from marketplace_public_listings');
 reset role;
