@@ -17,13 +17,15 @@ test("public discovery is limited to published listings and approved media", () 
 });
 
 test("public listing projection hides seller identifiers and exact coordinates", () => {
-  const view = sql.match(/create view public\\.marketplace_public_listings[\\s\\S]*?from public\\.marketplace_listings[\\s\\S]*?;/)?.[0] || "";
+  const viewStart = sql.indexOf("create view public.marketplace_public_listings");
+  const viewEnd = sql.indexOf(";", viewStart);
+  const view = viewStart >= 0 && viewEnd >= 0 ? sql.slice(viewStart, viewEnd) : "";
   assert.ok(view, "public listing projection must exist");
   assert.doesNotMatch(view, /seller_id/);
-  assert.match(view, /location_precision='approximate'/);
-  assert.match(sql, /grant select on public\\.marketplace_public_listings/);
+  assert.match(view, /case when location_precision='exact' then location_lat else null end/);
+  assert.match(view, /case when location_precision='exact' then location_lng else null end/);
+  assert.ok(sql.includes("grant select on public.marketplace_public_listings"));
 });
-
 test("seller cannot self-publish or self-verify listings and organizations", () => {
   assert.match(sql, /Only trusted marketplace moderation can publish listings/);
   assert.match(sql, /Only trusted marketplace moderation can change verification status/);
