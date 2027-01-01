@@ -39,6 +39,9 @@ select expect_error($$update properties set occupied_units = 3$$);
 select expect_error($$delete from properties$$);
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+update marketplace_organization_members set accepted_at=now()
+where organization_id='40000000-0000-0000-0000-000000000001' and user_id='00000000-0000-0000-0000-00000000000b';
+select expect_error($insert into marketplace_listings(seller_id,organization_id,country_code,purpose,property_type,title,price_amount,currency_code) values ('00000000-0000-0000-0000-00000000000b','40000000-0000-0000-0000-000000000001','GY','sale','house','Viewer cannot list',1,'GYD')$);
 -- Account B cannot spend against A's workspace before receiving an invitation.
 select expect_count('select count(*) from (select public.claim_assistant_request(''00000000-0000-0000-0000-00000000000a'') as ok) q where ok', 0);
 select expect_count('select count(*) from ' || t, 0)
