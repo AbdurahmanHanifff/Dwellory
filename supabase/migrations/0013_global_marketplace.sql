@@ -61,8 +61,7 @@ create table public.marketplace_listings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check ((location_lat is null) = (location_lng is null)),
-  check (status <> 'published' or published_at is not null),
-  check ((location_lat is null) = (location_lng is null))
+  check (status <> 'published' or published_at is not null)
 );
 create policy marketplace_media_update on storage.objects for update to authenticated
 using (bucket_id = 'dwellory-listing-media' and (storage.foldername(name))[1] = (select auth.uid())::text)
