@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const sql = await readFile(new URL("../supabase/migrations/0013_global_marketplace.sql", import.meta.url), "utf8");
+
+test("global marketplace is country and currency aware without assuming a single market", () => {
+  assert.match(sql, /country_code text not null check \(country_code ~ '\^\[A-Z\]\{2\}\$'\)/);
+  assert.match(sql, /currency_code text not null check \(currency_code ~ '\^\[A-Z\]\{3\}\$'\)/);
+  assert.match(sql, /land_area_unit text check \(land_area_unit in \('sqft','sqm','acre','hectare'\)\)/);
+  assert.match(sql, /country_fields jsonb not null default '\{\}'::jsonb/);
+});
+
+test("public discovery is limited to published listings and approved media", () => {
+  assert.match(sql, /marketplace_listings_public_read[\s\S]*?using \(status='published'\)/);
+  assert.match(sql, /marketplace_media_public_read[\s\S]*?moderation_status='approved'[\s\S]*?l\.status='published'/);
+});
+
+test("seller cannot self-publish or self-verify listings and organizations", () => {
+  assert.match(sql, /Only trusted marketplace moderation can publish listings/);
+  assert.match(sql, /Only trusted marketplace moderation can change verification status/);
+  assert.match(sql, /Only trusted marketplace moderation can change organization verification/);
+  assert.match(sql, /Only trusted marketplace moderation can approve listing media/);
+});
+
+test("buyer, seller and organization data have row-level policies", () => {
+  for (const table of [
+    "marketplace_organizations", "marketplace_organization_members", "marketplace_listings",
+    "marketplace_listing_media", "marketplace_favorites", "marketplace_saved_searches",
+    "marketplace_enquiries", "marketplace_reports"
+  ]) {
+    assert.ok(sql.includes(`alter table public.${table} enable row level security;`), `${table} must enable RLS`);
+  }
+  assert.match(sql, /marketplace_enquiries_buyer_insert[\s\S]*?buyer_id=\(select auth\.uid\(\)\)/);
+  assert.match(sql, /marketplace_enquiries_seller_read[\s\S]*?l\.seller_id=\(select auth\.uid\(\)\)/);
+});
+
+test("listing media bucket is private and seller scoped", () => {
+  assert.match(sql, /values \('dwellory-listing-media','dwellory-listing-media',false,/);
+  assert.match(sql, /marketplace_media_object_insert[\s\S]*?storage\.foldername\(name\)\)\[1\]=\(select auth\.uid\(\)\)::text/);
+  assert.doesNotMatch(sql, /service_role\s*key\s*=/i);
+});
