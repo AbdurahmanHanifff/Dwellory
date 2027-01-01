@@ -51,6 +51,11 @@ Deno.serve(async (req) => {
   if (accessError) return reply({ error: "Could not verify workspace access." }, 403);
   if (canRead !== true) return reply({ error: "You do not have access to this workspace." }, 403);
 
+    // Atomic server-side quota: at most 20 paid model calls per account per UTC day.
+    const { data: claimed, error: quotaError } = await db.rpc("claim_assistant_request", { workspace });
+    if (quotaError) return reply({ error: "Could not verify the assistant usage limit." }, 503);
+    if (claimed !== true) return reply({ error: "You have reached the daily assistant limit or no longer have workspace access." }, 429);
+
   // Supabase/PostgREST caps a response page. Read every page so portfolio
   // totals do not silently ignore records after the first 1,000.
   const read = async (table: string, columns: string) => {
@@ -92,11 +97,6 @@ Deno.serve(async (req) => {
       expensesAllTimeByCategory: byCategory,
     };
 
-    // Atomic server-side quota: at most 20 paid model calls per account per UTC day.
-    const { data: claimed, error: quotaError } = await db.rpc("claim_assistant_request", { workspace });
-    if (quotaError) return reply({ error: "Could not verify the assistant usage limit." }, 503);
-    if (claimed !== true) return reply({ error: "You have reached the daily assistant limit or no longer have workspace access." }, 429);
-
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -112,6 +112,6 @@ Deno.serve(async (req) => {
     const out = await res.json();
     return reply({ answer: out.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n") });
   } catch {
-    return reply({ error: "Could not read your records." }, 500);
+    return reply({ error: "The assistant could not complete the request. Try again later." }, 500);
   }
 });
