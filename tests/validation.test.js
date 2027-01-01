@@ -72,7 +72,7 @@ test("former tenants cannot receive active or post-move-out leases", () => {
   const former = [{ id: 9, name: "Former tenant", ended: "2026-06-30" }];
   const base = { tenant: 9, start: "2026-01-01", end: "2026-06-30", deposit: 0 };
   assert.match(validateLease({ ...base, status: "active" }, former), /former tenant cannot have an active lease/i);
-  assert.match(validateLease({ ...base, start: "2026-07-01", status: "terminated" }, former), /beyond their move-out date/i);
+  assert.match(validateLease({ ...base, start: "2026-07-01", end: "2026-07-31", status: "terminated" }, former), /beyond their move-out date/i);
   assert.match(validateLease({ ...base, end: "2026-07-01", status: "expired" }, former), /beyond their move-out date/i);
   assert.equal(validateLease({ ...base, status: "terminated" }, former), "");
 });
