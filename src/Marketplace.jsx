@@ -274,7 +274,7 @@ export default function Marketplace() {
             <option value="">Saved searches</option>{savedSearches.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
           </select></>}
         {user && <button className="marketplace-secondary" onClick={()=>setShowSaved(!showSaved)}>Saved properties ({savedListings.length})</button>}
-        {user && <button className="marketplace-secondary" onClick={()=>{setShowSeller(!showSeller);if(!showSeller)loadSellerData();}}>My listings &amp; leads</button>
+        {user && <button className="marketplace-secondary" onClick={()=>{setShowSeller(!showSeller);if(!showSeller)loadSellerData();}}>My listings &amp; leads</button>}
         {isAdmin && <button className="marketplace-secondary" onClick={()=>{setShowModeration(!showModeration);if(!showModeration)loadModerationQueue();}}>Moderation queue</button>}
         {supabase && !user && <button className="marketplace-secondary" onClick={()=>{setAuthMode("in");setShowAuth(true);}}>Sign in</button>}
         {supabase && user && <button className="marketplace-secondary" onClick={()=>supabase.auth.signOut()}>Sign out</button>}
