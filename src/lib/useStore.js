@@ -84,7 +84,8 @@ export function useCloudStore(db, user) {
       setTeam(members);
       setError("");
     } catch (e) {
-      setError(cloud.friendlyError(e));
+      // Ignore errors from a workspace request that became stale after switching.
+      if (current.current === ws) setError(cloud.friendlyError(e));
     } finally {
       if (current.current === ws) setLoading(false);
     }
