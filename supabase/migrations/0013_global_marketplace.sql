@@ -190,7 +190,7 @@ create trigger marketplace_listings_trusted_fields before insert or update on pu
 for each row execute function public.marketplace_guard_trusted_fields();
 
 create function public.marketplace_guard_media_moderation() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if current_user <> 'service_role' then
     if new.moderation_status is distinct from old.moderation_status then
@@ -203,7 +203,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger marketplace_media_trusted_fields before update on public.marketplace_listing_media
 for each row execute function public.marketplace_guard_media_moderation();
