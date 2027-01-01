@@ -33,5 +33,5 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 ## Optional AI co-pilot
 This calls a paid API, billed to the key owner, and sends portfolio totals (no names, contacts or notes) to Anthropic.
 1. `supabase functions deploy assistant`
-2. `supabase secrets set ANTHROPIC_API_KEY=... ASSISTANT_EMAILS=you@example.com APP_ORIGIN=https://your-app`
+2. `supabase secrets set ANTHROPIC_API_KEY=... ASSISTANT_MODEL=<supported-Anthropic-model-id> ASSISTANT_EMAILS=you@example.com APP_ORIGIN=https://your-app`
 3. Set a spending limit on the API key.
