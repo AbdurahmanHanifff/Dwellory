@@ -38,30 +38,8 @@ jobs:
           name: dwellory-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
-  publish-test-release:
-    needs: build
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: dwellory-apk
-      - name: Publish prerelease APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mv app-release.apk Dwellory.apk
-          {
-            echo "Android test build. Download Dwellory.apk under Assets and open it on your phone."
-            echo
-            echo "Not a Play Store release. Do not store real tenant data yet."
-          } > notes.txt
-          gh release create "v0.1-test.${{ github.run_number }}" Dwellory.apk \
-            --target "${{ github.sha }}" \
-            --title "Dwellory 0.1 (test build ${{ github.run_number }})" \
-            --notes-file notes.txt \
-            --prerelease
+# Release creation is intentionally not attempted here: the installed GitHub App
+# token cannot create Releases (403 Resource not accessible by integration).
+# The verified APK remains available as the 30-day workflow artifact.
