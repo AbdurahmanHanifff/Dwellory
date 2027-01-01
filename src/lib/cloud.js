@@ -113,7 +113,11 @@ export async function removeRecord(db, ws, kind, record) {
     }));
     return;
   }
-  if (record.document) await db.storage.from(BUCKET).remove([record.document]);
+  if (record.document) {
+    // The database deletion has already succeeded. Storage cleanup is best-effort:
+    // a temporary storage outage must not make the user retry a completed delete.
+    try { await db.storage.from(BUCKET).remove([record.document]); } catch {}
+  }
 }
 
 const TYPES = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
