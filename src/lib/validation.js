@@ -103,23 +103,33 @@ export function validateProperty({ name, address, units, occupied, value }) {
   return "";
 }
 
-export function validateTenant({ name, unit, rent, property }, properties) {
+export function validateTenant({ name, unit, rent, property, email, phone }, properties) {
   if (!String(name ?? "").trim()) return "Tenant name is required.";
+  if (String(name).length > 160) return "Tenant name must be 160 characters or fewer.";
   if (!String(unit ?? "").trim()) return "Unit is required.";
+  if (String(unit).length > 40) return "Unit must be 40 characters or fewer.";
+  if (String(email ?? "").length > 254) return "Email is too long.";
+  if (String(phone ?? "").length > 40) return "Phone is too long.";
   if (!properties.some((p) => String(p.id) === String(property))) return "Choose an existing property.";
   if (!Number.isFinite(Number(rent)) || Number(rent) <= 0 || Number(rent) > MAX_NUMERIC_12_2) return "Rent must be greater than zero and within the supported range.";
   return "";
 }
 
-export function validateMaintenance({ title, property }, properties) {
+export function validateMaintenance({ title, property, unit, notes, cost, dueDate }, properties) {
   if (!String(title ?? "").trim()) return "Maintenance issue is required.";
+  if (String(title).length > 180) return "Maintenance issue must be 180 characters or fewer.";
+  if (String(unit ?? "").length > 40) return "Unit must be 40 characters or fewer.";
+  if (String(notes ?? "").length > 5000) return "Maintenance notes are too long.";
+  if (cost !== undefined && (!Number.isFinite(Number(cost)) || Number(cost) < 0 || Number(cost) > MAX_NUMERIC_12_2)) return "Maintenance cost is outside the supported range.";
+  if (dueDate && !date(dueDate)) return "Maintenance due date must be valid.";
   if (!properties.some((p) => String(p.id) === String(property))) return "Choose an existing property.";
   return "";
 }
 
 export function validateExpense({ title, amount, date: expenseDate }) {
   if (!String(title ?? "").trim()) return "Expense description is required.";
-  if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) return "Expense amount must be greater than zero.";
+  if (String(title).length > 240) return "Expense description must be 240 characters or fewer.";
+  if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || Number(amount) > MAX_NUMERIC_12_2) return "Expense amount must be greater than zero and within the supported range.";
   if (!date(expenseDate)) return "A valid expense date is required.";
   return "";
 }
