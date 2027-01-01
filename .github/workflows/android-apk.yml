@@ -5,7 +5,7 @@ on:
     branches: [development]
     paths: ['src/**', 'public/**', 'android/**', 'tests/**', 'supabase/migrations/**', 'supabase/functions/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android-apk.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: android-apk
   cancel-in-progress: true
@@ -39,7 +39,19 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
-
-# Release creation is intentionally not attempted here: the installed GitHub App
-# token cannot create Releases (403 Resource not accessible by integration).
-# The verified APK remains available as the 30-day workflow artifact.
+      - name: Publish the APK under Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Dwellory.apk
+          {
+            echo "Android test build. Download Dwellory.apk under Assets and open it on your phone."
+            echo
+            echo "Not a Play Store release. Do not store real tenant data yet."
+            echo "Known issue: editing a tenant fails until database changes 0009 to 0012 are applied."
+          } > notes.txt
+          gh release create "v0.1-test.${{ github.run_number }}" Dwellory.apk \
+            --target "${{ github.sha }}" \
+            --title "Dwellory 0.1 (test build ${{ github.run_number }})" \
+            --notes-file notes.txt \
+            --latest
