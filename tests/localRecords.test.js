@@ -6,7 +6,7 @@ const base = () => ({
   properties: [],
   tenants: [{ id: "tenant-1", name: "A", rent: 100, dueDay: 1, start: "2026-01-01", ended: "" }],
   leases: [{ id: "lease-1", tenant: "tenant-1", status: "active" }],
-  payments: [{ id: "payment-1", tenant: "tenant-1", paid: 40 }],
+  payments: [{ id: "payment-1", tenant: "tenant-1", month: "2026-01-01", due: 100, paid: 40 }],
   maintenance: [],
   expenses: [],
 });
