@@ -38,5 +38,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 This calls a paid API, billed to the key owner, and sends aggregate portfolio totals plus the user's question exactly as typed to Anthropic. Record-level tenant names, contacts, addresses and notes are not included from the database, but the question itself could contain personal data. Tell users not to enter identifying or sensitive details.
 1. `supabase functions deploy assistant`
 2. `supabase secrets set ANTHROPIC_API_KEY=... ASSISTANT_MODEL=<supported-Anthropic-model-id> ASSISTANT_EMAILS=you@example.com APP_ORIGIN=https://your-app` (set `APP_ORIGIN` to the exact origin, without a trailing slash).
+
+The assistant CORS allowlist requires the exact hosted web origin in `APP_ORIGIN`. The default Android Capacitor origin `https://localhost` is allowed automatically. For any other additional app origin, set `APP_ALLOWED_ORIGINS` to a comma-separated list of exact origins; do not use wildcards.
 3. The database migration `0007_assistant_usage_limits.sql` must be applied before deploying this version of the function. It enforces 20 calls per signed-in user per UTC day; the limit is shared across workspaces.
 4. Set a spending limit on the API key.
