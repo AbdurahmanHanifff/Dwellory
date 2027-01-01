@@ -277,7 +277,8 @@ select expect_count($with changed as (update marketplace_listings set title = 'H
 select expect_error($$insert into marketplace_favorites(user_id,listing_id) values ('00000000-0000-0000-0000-00000000000a','30000000-0000-0000-0000-000000000001')$$);
 reset role;
 set role anon;
-select expect_count('select count(*) from marketplace_listings',0);
+select expect_count('select count(*) from marketplace_public_listings',0);
+select expect_error('select * from marketplace_listings');
 select expect_count('select count(*) from marketplace_listing_media',0);
 select expect_error('select * from marketplace_favorites');
 select expect_error('select * from marketplace_enquiries');
