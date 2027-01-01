@@ -120,3 +120,13 @@ test("historical rent is snapshotted when either rent or rent-start date changes
   assert.equal(shouldSnapshotHistoricalRent(before, { ...before, name: "Updated name" }), false);
   assert.equal(shouldSnapshotHistoricalRent(undefined, { ...before, rent: 150 }), false);
 });
+
+
+test("cancelled maintenance is retained but excluded from reminders and calendar", () => {
+  const data = {
+    tenants: [], payments: [], leases: [],
+    maintenance: [{ id: "cancelled-1", title: "Cancelled roof repair", status: "cancelled", dueDate: "2026-01-01" }],
+  };
+  assert.deepEqual(reminders(data, "2026-01-10"), []);
+  assert.doesNotMatch(calendar(data, "2026-01-10"), /Cancelled roof repair/);
+});
