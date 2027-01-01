@@ -45,7 +45,7 @@ With accounts only:
 
 ## Backend and security
 - Supabase/PostgreSQL migrations in supabase/migrations, with row-level security
-- Migrations 0013–0014 add the global marketplace schema, privacy-safe public projections and consolidated RLS policies
+- Migrations 0013–0015 add the global marketplace schema, privacy-safe public projections, consolidated RLS policies and expiry enforcement
 - The Dwellory Supabase project has migrations through 0014 applied and the marketplace-moderate Edge Function deployed
 - Vercel production/preview already have VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY configured
 - tests/db/run.sh applies migrations to PostgreSQL 16 test stand-ins and checks account, staff, storage and assistant-quota isolation; CI runs it
