@@ -123,7 +123,8 @@ create index marketplace_saved_searches_user_idx on public.marketplace_saved_sea
 
 -- Safe public projection: never expose seller UUIDs or private/exact coordinates through public search.
 create view public.marketplace_public_listings with (security_barrier=true) as
-select id,country_code,region,locality,address_display,
+select id,country_code,region,locality,
+  case when location_precision='exact' then address_display else '' end as address_display,
   case when location_precision='approximate' then location_lat else null end as location_lat,
   case when location_precision='approximate' then location_lng else null end as location_lng,
   purpose,property_type,title,description,price_amount,currency_code,price_period,
@@ -283,7 +284,7 @@ create policy marketplace_listings_seller_delete on public.marketplace_listings
 for delete to authenticated using (seller_id=(select auth.uid()));
 
 create policy marketplace_media_public_read on public.marketplace_listing_media
-for select to anon,authenticated using (moderation_status='approved' and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.status='published'));
+for select to anon,authenticated using (moderation_status='approved' and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.status='published' and (l.expires_at is null or l.expires_at>now())));
 create policy marketplace_media_seller_read on public.marketplace_listing_media
 for select to authenticated using (seller_id=(select auth.uid()));
 create policy marketplace_media_seller_insert on public.marketplace_listing_media
@@ -340,7 +341,7 @@ for select to anon,authenticated using (
   and exists (
     select 1 from public.marketplace_listing_media m
     join public.marketplace_listings l on l.id=m.listing_id
-    where m.object_path=name and m.moderation_status='approved' and l.status='published'
+    where m.object_path=name and m.moderation_status='approved' and l.status='published' and (l.expires_at is null or l.expires_at>now())
   )
 );
 grant select on storage.objects to anon;
