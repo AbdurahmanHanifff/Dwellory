@@ -38,8 +38,12 @@ const SHAPES = {
 };
 const OPTIONAL = ["leases", "payments"];
 
-const validId = (id) => (typeof id === "string" && !!id.trim())
-  || (typeof id === "number" && Number.isFinite(id));
+// IDs are also exported into calendar UIDs; keep them short and free of
+// whitespace/control characters so imported backups cannot inject new lines.
+const validId = (id) => (
+  typeof id === "string" ? /^[A-Za-z0-9_-]{1,128}$/.test(id)
+    : typeof id === "number" && Number.isSafeInteger(id)
+);
 
 export function isValidBackup(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
