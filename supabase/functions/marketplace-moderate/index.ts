@@ -52,18 +52,20 @@ Deno.serve(async (req) => {
   const action = body.action;
   try {
     if (action === "list_queue") {
-      const [{ data: listings, error: listingError }, { data: media, error: mediaError }] = await Promise.all([
+      const [{ data: listings, error: listingError }, { data: media, error: mediaError }, { data: reports, error: reportError }] = await Promise.all([
         admin.from("marketplace_listings").select("id,seller_id,country_code,region,locality,title,description,purpose,property_type,price_amount,currency_code,created_at")
           .eq("status", "pending_review").order("created_at", { ascending: true }).limit(50),
         admin.from("marketplace_listing_media").select("id,listing_id,seller_id,object_path,media_type,alt_text,display_order,created_at")
           .eq("moderation_status", "pending").order("created_at", { ascending: true }).limit(200),
+        admin.from("marketplace_reports").select("id,listing_id,reporter_id,reason,details,created_at")
+          .eq("status", "open").order("created_at", { ascending: true }).limit(100),
       ]);
-      if (listingError || mediaError) return reply({ error: "Could not load the moderation queue." }, 500);
+      if (listingError || mediaError || reportError) return reply({ error: "Could not load the moderation queue." }, 500);
       const mediaWithUrls = await Promise.all((media ?? []).map(async (item) => {
         const { data } = await admin.storage.from("dwellory-listing-media").createSignedUrl(item.object_path, 600);
         return { ...item, signed_url: data?.signedUrl ?? null };
       }));
-      return reply({ listings: listings ?? [], media: mediaWithUrls });
+      return reply({ listings: listings ?? [], media: mediaWithUrls, reports: reports ?? [] });
     }
 
     const listingId = typeof body.listingId === "string" ? body.listingId : "";
@@ -87,6 +89,18 @@ Deno.serve(async (req) => {
         .eq("id", mediaId).eq("moderation_status", "pending").select("id").maybeSingle();
       if (error) return reply({ error: "Could not update listing media." }, 500);
       if (!data) return reply({ error: "Media is no longer awaiting review." }, 409);
+      return reply({ success: true });
+    }
+
+
+    if (action === "resolve_report" || action === "dismiss_report") {
+      const reportId = typeof body.reportId === "string" ? body.reportId : "";
+      if (!UUID.test(reportId)) return reply({ error: "A valid report ID is required." }, 400);
+      const { data, error } = await admin.from("marketplace_reports")
+        .update({ status: action === "resolve_report" ? "resolved" : "dismissed" })
+        .eq("id", reportId).eq("status", "open").select("id").maybeSingle();
+      if (error) return reply({ error: "Could not update the report." }, 500);
+      if (!data) return reply({ error: "Report is no longer open." }, 409);
       return reply({ success: true });
     }
 
