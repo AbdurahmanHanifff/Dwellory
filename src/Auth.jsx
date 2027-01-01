@@ -77,7 +77,7 @@ function SignIn({ db }) {
         <button className="primary" disabled={busy}>{busy ? "Please wait…" : title}</button>
         {mode !== "in" && <button type="button" className="link" onClick={() => go("in")}>I already have an account</button>}
         {mode === "in" && <button type="button" className="link" onClick={() => go("up")}>Create an account</button>}
-        <a className="link" href="/market/index.html">Buy or rent property (Lot &amp; Key)</a>
+        <a className="link" href="/marketplace/">Browse the global property marketplace</a>
         {mode === "in" && <button type="button" className="link" onClick={() => isNative ? (window.location.href = WEB_URL) : go("reset")}>{isNative ? "Forgot password? Reset it on the website" : "Forgot password?"}</button>}
       </form>
     </div>
