@@ -106,8 +106,8 @@ export default function App({ store, email, signOut }) {
       return alert("This property has tenants (current or former), maintenance or expenses, so it cannot be deleted yet. Move or delete those records first. In an account, former tenants' history keeps their property.");
     }
     const warning = kind !== "tenants" ? "Delete record? This cannot be undone."
-      : cloud ? "Remove this tenant? Any unpaid rent or linked history will be kept by archiving the tenant."
-      : "Any unpaid rent or linked leases or payments will be kept by archiving the tenant. Remove this tenant?";
+      : cloud ? "Remove this tenant? Any unpaid rent or linked history will be preserved by archiving when needed."
+      : "Any unpaid rent or linked leases or payments will be preserved by archiving when needed. Remove this tenant?";
     if (confirm(warning)) store.remove(kind, record);
   }
 
