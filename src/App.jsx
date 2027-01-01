@@ -5,6 +5,7 @@ import { localDate } from "./lib/dates.js";
 import { calendar, monthRecord, monthsBetween, reminders, rentState } from "./lib/ledger.js";
 import { printReceipt } from "./lib/receipt.js";
 import { toCsv } from "./lib/csv.js";
+import { isNative, shareFile } from "./lib/native.js";
 import Form from "./Form.jsx";
 import { Assistant, Team } from "./Account.jsx";
 
@@ -19,6 +20,7 @@ const NOUNS = { properties: "property", tenants: "tenant", leases: "lease", main
 const label = (options, value) => options.find(([v]) => v === value)?.[1] || value;
 
 function save(name, type, content) {
+  if (isNative) return shareFile(name, content);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content], { type }));
   a.download = name;

@@ -5,6 +5,7 @@ import { missingMonths, normalize, rentState } from "./ledger.js";
 import { seed } from "./seed.js";
 import { localDate, periodMonth } from "./dates.js";
 import { removeLocalRecord } from "./localRecords.js";
+import { isNative } from "./native.js";
 
 const KEY = "dwellory-local";
 
@@ -124,6 +125,12 @@ export function useCloudStore(db, user) {
     attach: (kind, record, file) => run(() => cloud.attach(db, ws, kind, record, file)),
     openDocument: async (path) => {
       // Open the tab inside the click so it is not blocked, then point it at the file.
+      // The Android app hands the link to the phone's browser.
+      if (isNative) {
+        try { window.location.href = await cloud.documentUrl(db, path); }
+        catch (e) { alert(cloud.friendlyError(e)); }
+        return;
+      }
       const tab = window.open("", "_blank");
       try {
         const url = await cloud.documentUrl(db, path);

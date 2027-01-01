@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { isNative, WEB_URL } from "./lib/native.js";
 
 // Shows children(session) once signed in.
 export default function AuthGate({ db, children }) {
@@ -48,7 +49,7 @@ function SignIn({ db }) {
     setBusy(true);
     setMessage("");
     try {
-      const redirect = window.location.origin;
+      const redirect = isNative ? WEB_URL : window.location.origin;
       const { data, error } =
         mode === "in" ? await db.auth.signInWithPassword({ email, password })
         : mode === "up" ? await db.auth.signUp({ email, password, options: { emailRedirectTo: redirect } })
@@ -76,7 +77,7 @@ function SignIn({ db }) {
         <button className="primary" disabled={busy}>{busy ? "Please wait…" : title}</button>
         {mode !== "in" && <button type="button" className="link" onClick={() => go("in")}>I already have an account</button>}
         {mode === "in" && <button type="button" className="link" onClick={() => go("up")}>Create an account</button>}
-        {mode === "in" && <button type="button" className="link" onClick={() => go("reset")}>Forgot password?</button>}
+        {mode === "in" && <button type="button" className="link" onClick={() => isNative ? (window.location.href = WEB_URL) : go("reset")}>{isNative ? "Forgot password? Reset it on the website" : "Forgot password?"}</button>}
       </form>
     </div>
   );

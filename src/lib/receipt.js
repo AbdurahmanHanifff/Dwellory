@@ -1,3 +1,5 @@
+import { isNative, shareFile } from "./native.js";
+
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function receiptHtml(rows) {
@@ -5,6 +7,7 @@ export function receiptHtml(rows) {
 }
 
 export function printReceipt(rows) {
+  if (isNative) return shareFile("dwellory-receipt.html", receiptHtml(rows));
   const page = window.open("", "_blank");
   if (!page) return alert("Allow pop-ups to print receipts.");
   page.document.write(receiptHtml(rows));
