@@ -376,15 +376,13 @@ create policy marketplace_media_object_update on storage.objects
 for update to authenticated using (
   bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]='listings' and exists (select 1 from public.marketplace_listings l where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid()))
 ) with check (
-  bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]='listings' and exists (select 1 from public.marketplace_listings l where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid()))
-  and exists (
-    select 1 from public.marketplace_listings l
-    where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid())
-  )
+  bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]='listings'
+  and exists (select 1 from public.marketplace_listings l where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid()))
 );
 create policy marketplace_media_object_delete on storage.objects
 for delete to authenticated using (
-  bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]=(select auth.uid())::text
+  bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]='listings'
+  and exists (select 1 from public.marketplace_listings l where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid()))
 );
 
 revoke all on public.marketplace_organizations,public.marketplace_organization_members,public.marketplace_favorites,
