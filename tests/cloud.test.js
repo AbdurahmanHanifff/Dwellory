@@ -92,9 +92,9 @@ test("a successful upload is removed when no matching record was updated", async
     remove: async (paths) => { removed.push(...paths); return { data: [], error: null }; },
   }) };
   await assert.rejects(
-  assert.match(removed[0], /^ws1\/leases\/missing-lease\/[0-9a-f-]+\.pdf$/);
+    attach(db, "ws1", "leases", { id: "missing-lease" }, { type: "application/pdf", size: 100 }),
     (error) => error?.code === "PGRST116",
   );
   assert.equal(removed.length, 1);
-  assert.match(removed[0], /^ws1\\/leases\\/missing-lease\\/[0-9a-f-]+\\.pdf$/);
+  assert.match(removed[0], /^ws1\/leases\/missing-lease\/[0-9a-f-]+\.pdf$/);
 });
