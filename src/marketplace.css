@@ -28,3 +28,7 @@
 .marketplace-review-media img{width:100%;height:115px;object-fit:cover;border-radius:6px}
 .marketplace-review-media small{display:block;overflow-wrap:anywhere;font-size:9px;color:#7d8c81;margin:7px 0}
 @media(max-width:760px){.marketplace-review-row{flex-direction:column}.marketplace-review-actions{width:100%}.marketplace-review-actions button{flex:1}}
+
+.marketplace-seller-panel{background:#fff;border:1px solid #dfe8de;border-radius:11px;padding:16px;margin:18px 0;color:#33483a}
+.marketplace-seller-panel h3{font:700 13px Manrope,sans-serif;margin:18px 0 9px}
+.marketplace-seller-panel .marketplace-review-row p{white-space:pre-wrap}
