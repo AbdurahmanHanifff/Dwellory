@@ -57,6 +57,7 @@ function SignIn({ db }) {
         <button className="primary" disabled={busy}>{busy ? "Please wait…" : title}</button>
         {mode !== "in" && <button type="button" className="link" onClick={() => go("in")}>I already have an account</button>}
         {mode === "in" && <button type="button" className="link" onClick={() => go("up")}>Create an account</button>}
+        <a className="link" href="/market/index.html">Buy or rent property (Lot &amp; Key)</a>
         {mode === "in" && <button type="button" className="link" onClick={() => go("reset")}>Forgot password?</button>}
       </form>
     </div>

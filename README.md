@@ -16,6 +16,9 @@ With accounts only:
 - Staff access as viewer or manager
 - Optional AI co-pilot, off until you set it up (see `docs/SECURE_BACKEND_SETUP.md`)
 
+## Property marketplace
+Lot & Key, for buying and renting houses and land in Guyana, is served at `/market/`. It is a preview: listings are samples and anything posted stays in the visitor's browser.
+
 ## Backend
 - Supabase/PostgreSQL migrations in `supabase/migrations`, with row-level security
 - `tests/db/run.sh` applies them to an empty PostgreSQL database and checks account and staff isolation; CI runs it

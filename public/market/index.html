@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lot &amp; Key - houses and land in Guyana</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/market/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><i></i>Lot &amp; Key <a href="/index.html" style="font:500 13px var(--font-body)">by Dwellory</a></div>
+    <div class="tabs" role="group" aria-label="Sections">
+      <button class="tab" id="tab-browse" aria-pressed="true">Browse</button>
+      <button class="tab" id="tab-post" aria-pressed="false">Sell or rent out</button>
+      <button class="tab" id="tab-agents" aria-pressed="false">Agents</button>
+      <button class="tab" id="tab-guide" aria-pressed="false">Buyer's guide</button>
+      <button class="tab" id="tab-mine" aria-pressed="false" hidden>My listings</button>
+      <button class="tab" id="tab-admin" aria-pressed="false" hidden>Admin</button>
+    </div>
+    <div class="right">
+      <div class="seg" role="group" aria-label="Currency"><button id="c-gyd" aria-pressed="true">G$</button><button id="c-usd" aria-pressed="false">US$</button></div>
+      <div class="acct" id="acct"></div>
+    </div>
+  </div>
+
+  <section id="view-browse">
+    <div class="hero">
+      <div class="seg big" role="group" aria-label="Buy or rent" style="margin-bottom:14px"><button id="p-sale" aria-pressed="true">Buy</button><button id="p-rent" aria-pressed="false">Rent</button></div>
+      <h1 id="hero-h">Find a house or land anywhere in Guyana</h1>
+      <p>Search by town, region, price, size, title type and flood history. Prices show in G$ and US$.</p>
+      <div class="search">
+        <input id="q" type="text" placeholder="Town, street or keyword (e.g. Diamond, corner lot)" aria-label="Search">
+        <select id="region" aria-label="Region"></select>
+        <button class="btn" id="go">Search</button>
+      </div>
+      <div class="chips" id="types" role="group" aria-label="Property type"></div>
+    </div>
+
+    <div class="layout">
+      <aside class="panel" id="panel" aria-label="Filters">
+        <h3>Refine your search</h3>
+        <div class="two">
+          <label class="l"><span id="pmin-l">Min price</span><select id="pmin"></select></label>
+          <label class="l"><span id="pmax-l">Max price</span><select id="pmax"></select></label>
+        </div>
+        <label class="l">Bedrooms<select id="beds"><option value="0">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select></label>
+        <label class="l">Land size at least<select id="size">
+          <option value="0">Any size</option><option value="5000">5,000 sq ft</option><option value="10000">10,000 sq ft</option>
+          <option value="43560">1 acre</option><option value="217800">5 acres</option><option value="435600">10 acres</option><option value="2178000">50 acres</option></select></label>
+        <label class="l" id="tt-wrap">Title type<select id="title"></select></label>
+        <label class="l">Flood history<select id="flood"><option value="">Any</option><option value="never">Never flooded</option><option value="ok">Never, or only in exceptional rain</option></select></label>
+        <label class="l">Listed by<select id="sl"><option value="">Anyone</option><option value="owner">Owner</option><option value="agent">Agent</option><option value="developer">Developer</option></select></label>
+        <div class="amen" id="amen"><b style="font-size:13px;color:var(--muted)">Must have</b></div>
+        <label class="chk"><input type="checkbox" id="ver"> Verified listings only</label>
+        <label class="chk"><input type="checkbox" id="red"> Price reduced</label>
+        <label class="chk"><input type="checkbox" id="cry"> Seller accepts crypto</label>
+        <label class="chk"><input type="checkbox" id="imp"> Hide imported listings</label>
+        <label class="chk"><input type="checkbox" id="savedOnly"> Saved listings only</label>
+        <button class="btn ghost" id="clear">Clear all filters</button>
+        <div style="border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px">
+          <button class="btn ghost small" id="save-search">Save this search</button>
+          <div class="saved" id="saved-list"></div>
+        </div>
+      </aside>
+
+      <main>
+        <div class="banner" id="ag-banner" hidden><span id="ag-banner-t"></span><button class="btn ghost small" id="ag-clear">Show all listings</button></div>
+        <div class="head">
+          <h2 id="count"></h2>
+          <div class="sort">
+            <button class="btn ghost filter-toggle" id="ftoggle">Filters</button>
+            <select id="sort" aria-label="Sort">
+              <option value="new">Newest first</option><option value="lo">Price: low to high</option>
+              <option value="hi">Price: high to low</option><option value="big">Largest land</option></select>
+          </div>
+        </div>
+        <div class="note" id="demo-note" hidden>Preview. The sample listings are made up, and anything you post or type here stays on this device only. No one else can see it, so do not use a real password.</div>
+        <div class="grid" id="grid"></div>
+        <div class="more" id="more" hidden><button class="btn ghost" id="more-btn">Show more</button></div>
+      </main>
+    </div>
+  </section>
+
+  <section id="view-post" hidden>
+    <div class="hero"><h1 id="sell-h">Sell or rent out your property</h1><p>Add clear photos and fill in what buyers search on. Listings stay up for 90 days, and you can renew them.</p></div>
+    <div class="empty" id="sell-gate" hidden style="max-width:720px;margin-bottom:48px">
+      <h3>Sign in to post a listing</h3>
+      <span>An account lets you edit your listing, read inquiries, and take it down later.</span>
+      <button class="btn" id="gate-btn">Sign in or create an account</button>
+    </div>
+    <form class="form" id="form" novalidate hidden>
+      <div class="row">
+        <label>This listing is<select id="f-purpose"><option value="sale">For sale</option><option value="rent">For rent</option></select></label>
+        <label>Property type<select id="f-type"></select></label>
+      </div>
+      <label>Listing title<input id="f-title" type="text" maxlength="80" placeholder="e.g. 3-bedroom concrete house, corner lot"></label>
+      <div class="row">
+        <label><span id="f-price-l">Asking price (G$)</span><input id="f-price" type="number" min="0" step="any" placeholder="e.g. 18500000"></label>
+        <label>You are the<select id="f-seller-type"><option value="owner">Owner</option><option value="agent">Agent</option><option value="developer">Developer</option></select></label>
+      </div>
+      <label class="chkl" id="f-agent" hidden><input type="checkbox" id="f-agent-ok"> I have the owner's written permission to advertise this property. (Agents: set up your <a href="#" id="f-to-agent">agent profile</a> so buyers can see who you are.)</label>
+      <div class="row">
+        <label>Region<select id="f-region"></select></label>
+        <label>Town or village<input id="f-town" type="text" placeholder="e.g. Diamond"></label>
+      </div>
+      <label>Map location link (optional)<input id="f-map" type="text" maxlength="300" placeholder="Paste a Google Maps or WhatsApp location link (https://...)"></label>
+      <div class="row">
+        <label>Land size (floor area for an apartment)<input id="f-size" type="number" min="0" step="any" placeholder="e.g. 5000"></label>
+        <label>Unit<select id="f-unit"><option value="1">square feet</option><option value="43560">acres</option></select></label>
+      </div>
+      <div class="row">
+        <label>Bedrooms<input id="f-beds" type="number" min="0" max="20" value="0"></label>
+        <label>Bathrooms<input id="f-baths" type="number" min="0" max="20" value="0"></label>
+      </div>
+      <div class="row">
+        <label id="f-tt-wrap">Title type<select id="f-title-type"></select></label>
+        <label>Flood history<select id="f-flood"><option value="unknown">Not sure</option><option value="never">Never flooded</option><option value="rain">Floods only in exceptional rain</option><option value="recent">Flooded in the last 2 years</option></select></label>
+      </div>
+      <div><div class="lab">What it has</div><div class="am" id="f-amen"></div></div>
+      <div><div class="lab">Also accept crypto? (optional)</div><div class="checks" id="f-crypto"></div><p class="msg">Only say which coins you accept. Never post a wallet address here. Buyers and sellers should settle the details through their attorneys.</p></div>
+      <label>Description<textarea id="f-desc" rows="4" maxlength="600" placeholder="Condition, boundaries, nearby landmarks, reason for selling"></textarea></label>
+      <div>
+        <div class="lab">Photos (up to 8, the first is the cover)</div>
+        <div class="photos" id="f-photos"></div>
+        <input id="f-file" type="file" accept="image/*" multiple hidden>
+      </div>
+      <div class="row">
+        <label>Your name<input id="f-seller" type="text" autocomplete="name"></label>
+        <label>Phone (WhatsApp if you use it)<input id="f-phone" type="text" autocomplete="tel" placeholder="e.g. 600-0000"></label>
+      </div>
+      <label class="chkl"><input type="checkbox" id="f-phone-pub" checked> Show my number to everyone. Untick to show it only to signed-in buyers.</label>
+      <p class="msg err" id="f-msg" hidden></p>
+      <div class="acts2">
+        <button class="btn" type="submit" id="f-go">Post listing</button>
+        <button class="btn ghost" type="button" id="f-cancel" hidden>Cancel changes</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="view-mine" hidden>
+    <div class="hero"><h1>My listings</h1><p>See views and inquiries, edit a listing, renew it before it expires, or take it down.</p></div>
+    <div class="mine" id="mine"></div>
+  </section>
+
+  <section id="view-admin" hidden>
+    <div class="hero"><h1>Admin</h1><p>Review reported listings and verify sellers. A Verified badge tells buyers that you saw the seller's ID and the title documents and the names match.</p></div>
+    <div class="mine" id="admin"></div>
+  </section>
+
+  <section id="view-agents" hidden>
+    <div class="hero"><h1>Agents and agencies</h1><p>Find the people behind the listings. A Verified agent has shown the team a licence or registration and photo ID that match the profile.</p></div>
+    <div class="mrow" id="ag-me" style="margin-bottom:16px" hidden></div>
+    <div class="ag" id="ag-list"></div>
+  </section>
+
+  <section id="view-guide" hidden>
+    <div class="hero"><h1>Buyer's guide</h1><p>What to check before you pay for a house or land in Guyana. General information from public sources, last checked 28 October 2026. It is not legal advice. Use your own attorney.</p></div>
+    <div class="guide">
+      <details class="dd" open><summary>What the seller is giving you</summary><div class="in2">
+        <p><b>Transport.</b> The record of the last registered transfer at the Deeds Registry. It shows who owns the land, not the house on it. The registry keeps only the last transaction, so ask your attorney to trace the earlier owners. It carries no state guarantee.</p>
+        <p><b>Certificate of Title.</b> Issued under the Land Registry system in areas declared Land Registration Areas. Each transaction is recorded and an assurance fund backs it. An Inter-American Development Bank (IDB) study found the registry slow and hard for the public to use, so your attorney should confirm the entry directly.</p>
+        <p><b>State lease.</b> Land leased from the state through the Guyana Lands and Surveys Commission (GL&amp;SC). Ask your attorney to get the lease terms, the years left, and written confirmation that it can be transferred to you.</p>
+        <p><b>Agreement of sale only.</b> The seller holds a contract, not the final title. Make sure the chain of ownership is clear and that the seller can deliver title to you.</p>
+        <p><b>Housing authority (CH&amp;PA) house lots.</b> The authority has said it does not want allocated lots resold, and some sellers use irrevocable powers of attorney instead. Buyers have been left paying penalties. Ask the authority, through your attorney, whether the lot can be transferred.</p>
+      </div></details>
+
+      <details class="dd"><summary>Buyer's checklist</summary><div class="in2">
+        <p class="src">Your ticks are saved on this device.</p>
+        <ul class="ck" id="checklist"></ul>
+      </div></details>
+
+      <details class="dd"><summary>Warning signs of a scam</summary><div class="in2"><ul>
+        <li>The price is far below similar properties nearby.</li>
+        <li>The seller will not meet you, or will only talk on WhatsApp.</li>
+        <li>You are asked for a deposit before you have seen the title and had an attorney check it.</li>
+        <li>The seller is "overseas" and an agent or relative asks you to send money.</li>
+        <li>The name on the title is not the name of the person selling to you.</li>
+        <li>You are only shown photos of documents. Have your attorney search the registry yourself.</li>
+        <li>You are pushed to pay today because "other buyers are coming".</li>
+      </ul>
+      <p>The IDB study reported cases of property sold without the owner's knowledge, often involving owners living abroad. Verifying identity matters on both sides of a sale.</p></div></details>
+
+      <details class="dd"><summary>Buying from overseas</summary><div class="in2"><ul>
+        <li>Hire your own attorney in Guyana. Do not use the seller's.</li>
+        <li>Ask a trusted person to visit the property, walk the boundaries, and take dated photos and video.</li>
+        <li>Check what happens after rain. Ask neighbours about flooding and look at drainage trenches and sea defences.</li>
+        <li>If you give someone power of attorney, ask your attorney how long it lasts and how to cancel it.</li>
+        <li>Pay into a law firm's client account only after you confirm its details yourself by phone, not from an email.</li>
+        <li>Ask for a receipt for every payment and keep copies of every signed document.</li>
+      </ul></div></details>
+
+      <details class="dd"><summary>Selling or renting out well</summary><div class="in2"><ul>
+        <li>Use bright photos of every room, the yard, the street and the drainage. Clear photos help buyers decide.</li>
+        <li>Check your price per square foot or acre against similar listings on this site.</li>
+        <li>Say honestly if the property has ever flooded. Buyers find out, and it saves everyone time.</li>
+        <li>Have your transport or title, survey diagram and ID ready so your listing can be verified sooner.</li>
+        <li>Answer inquiries within a day. Renew your listing before the 90 days end, and mark it sold or rented when it is gone.</li>
+      </ul></div></details>
+
+      <details class="dd"><summary>Costs and time</summary><div class="in2">
+        <p>An older IDB study estimated that a sale by transport takes about 11 steps and around 42 days without a bank mortgage, and costs about 3.5% of the property value. Ask your attorney for current figures, including stamp duty and registration fees.</p>
+        <p>Sellers may owe capital gains tax. One tax guide (undated) reports 25% of the gain, with an exemption for property held more than 25 years and different treatment for property sold within a year. Confirm with the Guyana Revenue Authority before you sell.</p>
+      </div></details>
+
+      <details class="dd"><summary>How much can I afford?</summary><div class="in2">
+        <div class="row3">
+          <label>Monthly payment (G$)<input id="g-pay" type="number" min="0" value="200000"></label>
+          <label>Down payment (G$)<input id="g-down" type="number" min="0" value="5000000"></label>
+          <label>Rate (% a year)<input id="g-rate" type="number" min="0" step="0.1" value="7"></label>
+        </div>
+        <label style="max-width:200px">Years<input id="g-years" type="number" min="1" max="40" value="20"></label>
+        <div>You could look at properties up to<div class="out" id="g-out"></div></div>
+        <p class="msg">An estimate only. The rate is an example. Ask your bank for its current rate, fees, and how much it will lend.</p>
+      </div></details>
+
+      <details class="dd faq" id="faq"><summary>Quick answers (FAQ)</summary><div class="in2" id="faq-body"></div></details>
+
+      <p class="src">Sources: <a href="https://webimages.iadb.org/publications/english/document/Guyana-Property-Rights-Study.pdf" target="_blank" rel="noopener">IDB, Guyana Property Rights Study</a> (registries, transports and titles, risks, time and cost); <a href="https://dpi.gov.gy/allocated-house-lots-not-for-sale/" target="_blank" rel="noopener">Department of Public Information, "Allocated house lots not for sale"</a> (3 Jan 2020); <a href="https://www.globalpropertyguide.com/latin-america/guyana/taxes-and-costs" target="_blank" rel="noopener">Global Property Guide, Guyana taxes and costs</a> (undated); <a href="https://taxsummaries.pwc.com/guyana/corporate/other-taxes" target="_blank" rel="noopener">PwC tax summaries, Guyana</a> (reviewed 2 Jun 2026). Rules change. Confirm with your attorney.</p>
+    </div>
+  </section>
+
+  <div class="foot">Lot &amp; Key lists properties and does not check ownership unless a listing shows the <b>Verified</b> badge. Always use your own attorney, see the title documents, and visit the property before you pay.</div>
+</div>
+
+<div class="detail" id="detail" hidden><div class="sheet" id="sheet"></div></div>
+
+<div class="modal" id="auth" hidden>
+  <form class="dlg" id="auth-form" novalidate>
+    <h2 id="auth-h">Sign in</h2>
+    <p class="msg" id="auth-note"></p>
+    <label id="a-email-l">Email<input id="a-email" type="email" autocomplete="email"></label>
+    <label>Password<input id="a-pw" type="password" autocomplete="current-password"></label>
+    <p class="msg err" id="auth-err" hidden></p>
+    <button class="btn" id="auth-go" type="submit">Sign in</button>
+    <button class="btn ghost" type="button" id="auth-sw">Create an account instead</button>
+    <button class="btn ghost" type="button" id="auth-forgot" hidden>Forgot password?</button>
+    <button class="btn ghost" type="button" id="auth-x">Cancel</button>
+  </form>
+</div>
+
+<div class="modal" id="cmp-modal" hidden>
+  <div class="dlg wide">
+    <h2>Compare properties</h2>
+    <div class="tw" id="cmp-body"></div>
+    <button class="btn ghost" id="cmp-x">Close</button>
+  </div>
+</div>
+
+<div class="tray" id="tray" hidden><span id="tray-n"></span><button class="btn small" id="tray-go">Compare</button><button class="btn small ghost" id="tray-clear">Clear</button></div>
+<div class="toast" id="toast" hidden></div>
+<script src="/market/app.js"></script>
+</body>
+</html>
