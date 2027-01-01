@@ -22,7 +22,7 @@ With accounts only:
 - Hosted Supabase setup, email delivery, file uploads and the paid AI co-pilot have not been verified against a live project
 
 ## Not included
-Online rent collection, automatic email/SMS reminders, e-signatures and lease drafting need providers you choose and pay for. Do not store real tenant data until the setup checks pass. JSON exports are unencrypted.
+Online rent collection, automatic email/SMS reminders, e-signatures and lease drafting need providers you choose and pay for. Do not store real tenant data until the hosted setup checks pass. Local demo records stay in this browser and are not encrypted; JSON exports are also unencrypted. Avoid shared devices for any real account.
 
 ## Development
 Run `npm install`, `npm test`, `npm run dev`; build with `npm run build`. Work on `development`; keep `main` unchanged until owner approval. Production deployment, paid services, real payment integrations, and production data require explicit owner approval. See `docs/SECURE_BACKEND_SETUP.md` before attempting backend setup.
