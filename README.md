@@ -17,7 +17,7 @@ With accounts only:
 - Optional AI co-pilot, off until you set it up (see `docs/SECURE_BACKEND_SETUP.md`)
 
 ## Android app
-**[Download the APK](https://github.com/AbdurahmanHanifff/Dwellory/releases/latest/download/Dwellory.apk)** (test build, not a Play Store release). Pushes to `development` that change the app publish a new one. Password reset is done on the website.
+**[View Android test builds](https://github.com/AbdurahmanHanifff/Dwellory/releases)** (choose the newest prerelease and download `Dwellory.apk` under Assets). These are test builds, not Play Store releases. Pushes to `development` that change the app publish a new one. Password reset is done on the website.
 
 ## Backend
 - Supabase/PostgreSQL migrations in `supabase/migrations`, with row-level security
