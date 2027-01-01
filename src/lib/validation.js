@@ -136,7 +136,8 @@ export function validateExpense({ title, amount, date: expenseDate }) {
 
 export function validateLease({ tenant, start, end, deposit, notes }, tenants) {
   if (!tenants.some((t) => String(t.id) === String(tenant))) return "Choose an existing tenant.";
-  if (String(notes ?? "").length > 4000) return "Lease notes are too long.";\n  if (!date(start)) return "Lease start date is required.";
+  if (String(notes ?? "").length > 4000) return "Lease notes are too long.";
+  if (!date(start)) return "Lease start date is required.";
   if (end && !date(end)) return "Lease end must be a valid date.";
   if (end && end < start) return "Lease end cannot be before the start.";
   if (!Number.isFinite(Number(deposit)) || Number(deposit) < 0 || Number(deposit) > MAX_NUMERIC_12_2) return "Deposit is outside the supported range.";
