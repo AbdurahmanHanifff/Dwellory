@@ -322,6 +322,8 @@ for select to anon,authenticated using (
     where m.object_path=name and m.moderation_status='approved' and l.status='published'
   )
 );
+grant select on storage.objects to anon;
+
 create policy marketplace_media_object_seller_read on storage.objects
 for select to authenticated using (
   bucket_id='dwellory-listing-media'
