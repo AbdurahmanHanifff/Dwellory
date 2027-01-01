@@ -268,7 +268,7 @@ for select to anon,authenticated using (moderation_status='approved' and exists(
 create policy marketplace_media_seller_read on public.marketplace_listing_media
 for select to authenticated using (seller_id=(select auth.uid()));
 create policy marketplace_media_seller_insert on public.marketplace_listing_media
-for insert to authenticated with check (seller_id=(select auth.uid()) and moderation_status='pending' and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid()) and l.status in ('draft','pending_review')));
+for insert to authenticated with check (seller_id=(select auth.uid()) and moderation_status='pending' and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid()) and l.status in ('draft','pending_review','published')));
 create policy marketplace_media_seller_update on public.marketplace_listing_media
 for update to authenticated using (seller_id=(select auth.uid())) with check (seller_id=(select auth.uid()));
 create policy marketplace_media_seller_delete on public.marketplace_listing_media
@@ -288,7 +288,9 @@ for select to authenticated using (exists(select 1 from public.marketplace_listi
 create function public.marketplace_guard_enquiry_identity() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if new.buyer_id is distinct from old.buyer_id or new.listing_id is distinct from old.listing_id then
+  if new.buyer_id is distinct from old.buyer_id or new.listing_id is distinct from old.listing_id
+    or new.message is distinct from old.message or new.contact_email is distinct from old.contact_email
+    or new.contact_phone is distinct from old.contact_phone then
     raise exception 'Enquiry identity and buyer message cannot be changed';
   end if;
   return new;
