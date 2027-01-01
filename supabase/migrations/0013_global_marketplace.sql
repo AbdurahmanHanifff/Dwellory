@@ -273,7 +273,7 @@ for insert to authenticated with check (
     where o.id=organization_id and (
       o.owner_id=(select auth.uid()) or exists(
         select 1 from public.marketplace_organization_members m
-        where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null
+        where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null and m.member_role in ('admin','manager','agent')
       )
     )
   ))
