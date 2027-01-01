@@ -18,8 +18,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   if (!req.headers.get("content-type")?.toLowerCase().includes("application/json")) return reply({ error: "JSON is required." }, 415);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
+  const model = Deno.env.get("ASSISTANT_MODEL");
   const allowed = (Deno.env.get("ASSISTANT_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
-  if (!key || !allowed.length) return reply({ error: "The assistant is not set up yet." }, 503);
+  if (!key || !model || !allowed.length) return reply({ error: "The assistant is not fully configured yet." }, 503);
 
   // The caller's own session, so row-level security applies to every read.
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -84,7 +85,7 @@ Deno.serve(async (req) => {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
-        model: Deno.env.get("ASSISTANT_MODEL") ?? "claude-sonnet-5-6",
+        model,
         max_tokens: 700,
         system: "You help a landlord understand their portfolio. Use only the totals given and say when they are not enough. Do not give legal or tax advice. Answer briefly in plain text.",
         messages: [{ role: "user", content: `Portfolio totals: ${JSON.stringify(totals)}\n\nQuestion: ${question}` }],
