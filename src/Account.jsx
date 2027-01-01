@@ -38,7 +38,7 @@ export function Assistant({ store }) {
   return (
     <section className="panel">
       <h3>Property co-pilot</h3>
-      <p>Answers use portfolio totals only. Tenant names, contacts and notes are not sent. Check anything important against your records.</p>
+      <p>The app sends portfolio totals and your question as typed to the AI provider. Tenant names, contacts and notes are not included from your records, but do not type personal or identifying details into your question. Check anything important against your records.</p>
       <form className="inline" onSubmit={submit}>
         <input required maxLength={1000} aria-label="Question" placeholder="Ask about your portfolio" value={question} onChange={(e) => setQuestion(e.target.value)} />
         <button disabled={busy}>{busy ? "Thinking…" : "Ask"}</button>
