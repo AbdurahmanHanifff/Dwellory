@@ -4,19 +4,27 @@
 // Portfolio records are reduced to totals. The user's question is forwarded as typed; avoid personal data.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const appOrigin = Deno.env.get("APP_ORIGIN");
-const cors = {
-  // Only the configured frontend origin may read browser responses.
-  "Access-Control-Allow-Origin": appOrigin ?? "null",
+const appOrigin = Deno.env.get("APP_ORIGIN")?.trim();
+const configuredOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
+  .split(",").map((origin) => origin.trim()).filter(Boolean);
+// Capacitor 7's default Android WebView origin is https://localhost.
+// Keep the hosted web origin exact and allow only explicitly configured extras.
+const allowedOrigins = new Set<string>([appOrigin, "https://localhost", ...configuredOrigins]
+  .filter((origin): origin is string => !!origin));
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : appOrigin ?? "null",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
-};
-const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+});
 
 Deno.serve(async (req) => {
   const requestOrigin = req.headers.get("origin");
-  if (requestOrigin && requestOrigin !== appOrigin) {
+  const cors = corsHeaders(requestOrigin);
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+    status, headers: { ...cors, "Content-Type": "application/json" },
+  });
+  if (requestOrigin && !allowedOrigins.has(requestOrigin)) {
     return new Response("Forbidden", { status: 403, headers: { Vary: "Origin" } });
   }
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
