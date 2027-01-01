@@ -31,6 +31,9 @@ export default function Marketplace() {
   const [form,setForm] = useState({title:"",country_code:"GY",region:"",locality:"",purpose:"sale",property_type:"house",price_amount:"",currency_code:"GYD",price_period:"total",bedrooms:"",bathrooms:"",land_area:"",land_area_unit:"sqft",description:""});
   const [message,setMessage] = useState("");
   const [files,setFiles] = useState([]);
+  const [moderation,setModeration] = useState({listings:[],media:[]});
+  const [showModeration,setShowModeration] = useState(false);
+  const [moderationLoading,setModerationLoading] = useState(false);
   const [showAuth,setShowAuth] = useState(false);
   const [authMode,setAuthMode] = useState("in");
   const [authEmail,setAuthEmail] = useState("");
@@ -76,6 +79,8 @@ export default function Marketplace() {
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setUser(session?.user||null));
     return ()=>subscription.unsubscribe();
   },[]);
+  const isAdmin=user?.app_metadata?.role==="admin";
+
   useEffect(()=>{
     if (!supabase || !user) { setSaved([]); setSavedSearches([]); return; }
     supabase.from("marketplace_favorites").select("listing_id").eq("user_id",user.id)
@@ -84,6 +89,26 @@ export default function Marketplace() {
       .order("created_at",{ascending:false}).limit(20)
       .then(({data})=>setSavedSearches(data||[])).catch(()=>setSavedSearches([]));
   },[user]);
+
+  const loadModerationQueue = useCallback(async () => {
+    if (!supabase || !isAdmin) { setModeration({listings:[],media:[]}); return; }
+    setModerationLoading(true);
+    const {data,error:e}=await supabase.functions.invoke("marketplace-moderate",{body:{action:"list_queue"}});
+    if(e) setNotice(e.message||"Could not load moderation queue.");
+    else setModeration(data||{listings:[],media:[]});
+    setModerationLoading(false);
+  },[isAdmin]);
+
+  useEffect(()=>{ if(isAdmin) loadModerationQueue(); },[isAdmin,loadModerationQueue]);
+
+  const moderate = async (action,id,kind) => {
+    setBusy(true);
+    const body=kind==="listing"?{action,listingId:id}:{action,mediaId:id};
+    const {error:e}=await supabase.functions.invoke("marketplace-moderate",{body});
+    if(e) setNotice(e.message||"Moderation action failed.");
+    else { setNotice("Moderation action completed."); await loadModerationQueue(); await load(); }
+    setBusy(false);
+  };
 
   const toggleSaved = async (id) => {
     if (!user) { setShowAuth(true); return; }
@@ -201,11 +226,24 @@ export default function Marketplace() {
           <select aria-label="Saved searches" defaultValue="" onChange={e=>applySavedSearch(e.target.value)}>
             <option value="">Saved searches</option>{savedSearches.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
           </select></>}
+        {isAdmin && <button className="marketplace-secondary" onClick={()=>{setShowModeration(!showModeration);if(!showModeration)loadModerationQueue();}}>Moderation queue</button>}
         {supabase && !user && <button className="marketplace-secondary" onClick={()=>{setAuthMode("in");setShowAuth(true);}}>Sign in</button>}
         {supabase && user && <button className="marketplace-secondary" onClick={()=>supabase.auth.signOut()}>Sign out</button>}
         <button className="marketplace-primary" disabled={!supabase} onClick={()=>user?setShowForm(true):setShowAuth(true)}><Plus size={16}/> List a property</button>
       </div>
     </div>
+    {showModeration && isAdmin && <section className="marketplace-moderation">
+      <div className="marketplace-results-head"><b>Administrator moderation</b><button className="marketplace-secondary" onClick={loadModerationQueue}>Refresh queue</button></div>
+      <p>Review listing claims and uploaded media separately. Approving a listing does not verify ownership or legal title.</p>
+      {moderationLoading?<p>Loading moderation queue…</p>:<>
+        <h3>Listings awaiting review ({moderation.listings.length})</h3>
+        {!moderation.listings.length&&<p>No listings awaiting review.</p>}
+        {moderation.listings.map(x=><div className="marketplace-review-row" key={x.id}><div><b>{x.title}</b><small>{[x.locality,x.region,x.country_code].filter(Boolean).join(", ")} · {money(x.price_amount,x.currency_code)} · {x.property_type}</small><p>{x.description}</p></div><div className="marketplace-review-actions"><button disabled={busy} onClick={()=>moderate("approve_listing",x.id,"listing")}>Publish</button><button disabled={busy} onClick={()=>moderate("reject_listing",x.id,"listing")}>Reject</button></div></div>)}
+        <h3>Media awaiting review ({moderation.media.length})</h3>
+        {!moderation.media.length&&<p>No media awaiting review.</p>}
+        <div className="marketplace-review-media">{moderation.media.map(x=><div key={x.id}>{x.signed_url&&x.media_type==="image"?<img src={x.signed_url} alt={x.alt_text||"Submitted listing media"}/>:<span>{x.media_type==="video"?"Video upload":"Media preview unavailable"}</span>}<small>{x.alt_text||x.object_path.split("/").pop()}</small><div className="marketplace-review-actions"><button disabled={busy} onClick={()=>moderate("approve_media",x.id,"media")}>Approve</button><button disabled={busy} onClick={()=>moderate("reject_media",x.id,"media")}>Reject</button></div></div>)}</div>
+      </>}
+    </section>}
     {notice && <div className="marketplace-notice" role="status">{notice}<button aria-label="Dismiss" onClick={()=>setNotice("")}><X size={14}/></button></div>}
     {!supabase && <div className="marketplace-empty"><h3>Marketplace backend not connected yet</h3><p>The global marketplace interface is ready, but live listings require the Supabase project to be configured and migration 0013 to be applied. No sample properties are shown as real inventory.</p></div>}
     {error && <div className="marketplace-notice" role="alert">{error}<button onClick={load}><RefreshCw size={14}/> Retry</button></div>}
