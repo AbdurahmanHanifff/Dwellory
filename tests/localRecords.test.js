@@ -56,7 +56,7 @@ test("unpaid rent is preserved even when no payment or lease row exists", () => 
   assert.equal(next.tenants.length, 1);
   assert.equal(next.tenants[0].ended, "2026-03-10");
 });
-import { persistLocalData } from "../src/lib/localPersistence.js";
+import { persistLocalData, readLocalData } from "../src/lib/localPersistence.js";
 
 test("local persistence reports success only after storage accepts the data", () => {
   let saved = "";
@@ -69,4 +69,38 @@ test("local persistence warns when browser storage is full or unavailable", () =
   const storage = { setItem: () => { const error = new Error("quota"); error.name = "QuotaExceededError"; throw error; } };
   assert.match(persistLocalData(storage, "dwellory-local", {}), /could not save your local data/i);
   assert.match(persistLocalData(null, "dwellory-local", {}), /could not save your local data/i);
+});
+
+
+test("local startup preserves malformed saved data until the user explicitly replaces or resets it", () => {
+  let writes = 0;
+  const raw = "{ this is not valid JSON";
+  const storage = {
+    getItem: () => raw,
+    setItem: () => { writes++; },
+  };
+  const result = readLocalData(storage, "dwellory-local", () => ({ sample: true }), () => true);
+  assert.deepEqual(result.data, { sample: true });
+  assert.equal(result.canPersist, false);
+  assert.match(result.warning, /has not overwritten the saved copy/i);
+  assert.equal(writes, 0);
+  assert.equal(storage.getItem(), raw);
+});
+
+test("local startup keeps valid saved records writable and initializes missing storage", () => {
+  const value = { properties: [] };
+  const storage = { getItem: () => JSON.stringify(value) };
+  const loaded = readLocalData(storage, "dwellory-local", () => ({ fallback: true }), (x) => Array.isArray(x.properties));
+  assert.deepEqual(loaded, { data: value, warning: "", canPersist: true });
+
+  const fresh = readLocalData({ getItem: () => null }, "dwellory-local", () => ({ fresh: true }), () => true);
+  assert.deepEqual(fresh, { data: { fresh: true }, warning: "", canPersist: true });
+});
+
+test("local startup blocks writes when stored records fail validation", () => {
+  const raw = JSON.stringify({ properties: "not an array" });
+  const storage = { getItem: () => raw };
+  const result = readLocalData(storage, "dwellory-local", () => ({ sample: true }), () => false);
+  assert.equal(result.canPersist, false);
+  assert.match(result.warning, /could not be read or validated/i);
 });
