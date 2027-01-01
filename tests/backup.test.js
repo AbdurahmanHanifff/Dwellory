@@ -74,3 +74,23 @@ test("backup IDs cannot inject calendar lines or unbounded identifiers", () => {
   assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "tenant/one" }] }), false);
   assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "x".repeat(129) }] }), false);
 });
+
+
+test("backups reject monetary and unit values beyond PostgreSQL column ranges", () => {
+  const good = {
+    properties: [{ id: "p1", name: "House", units: 2, occupied: 1, value: 100 }],
+    tenants: [{ id: "t1", name: "Tenant", property: "p1", rent: 100 }],
+    maintenance: [{ id: "m1", property: "p1", title: "Leak", cost: 0 }],
+    expenses: [{ id: "e1", property: "p1", title: "Repair", amount: 10 }],
+    leases: [{ id: "l1", tenant: "t1", property: "p1", start: "2026-01-01", deposit: 0 }],
+    payments: [{ id: "pay1", tenant: "t1", month: "2026-02-01", due: 100, paid: 0 }],
+  };
+  assert.equal(isValidBackup(good), true);
+  assert.equal(isValidBackup({ ...good, properties: [{ ...good.properties[0], units: 2_147_483_648 }] }), false);
+  assert.equal(isValidBackup({ ...good, properties: [{ ...good.properties[0], value: 1_000_000_000_000 }] }), false);
+  assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], rent: 10_000_000_000 }] }), false);
+  assert.equal(isValidBackup({ ...good, maintenance: [{ ...good.maintenance[0], cost: 10_000_000_000 }] }), false);
+  assert.equal(isValidBackup({ ...good, expenses: [{ ...good.expenses[0], amount: 10_000_000_000 }] }), false);
+  assert.equal(isValidBackup({ ...good, leases: [{ ...good.leases[0], deposit: 10_000_000_000 }] }), false);
+  assert.equal(isValidBackup({ ...good, payments: [{ ...good.payments[0], due: 10_000_000_000 }] }), false);
+});
