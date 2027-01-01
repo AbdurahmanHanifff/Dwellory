@@ -53,6 +53,8 @@ test("buyer, seller and organization data have row-level policies", () => {
 
 test("listing media bucket is private and seller scoped", () => {
   assert.match(sql, /values \('dwellory-listing-media','dwellory-listing-media',false,/);
-  assert.match(sql, /marketplace_media_object_insert[\s\S]*?storage\.foldername\(name\)\)\[1\]=\(select auth\.uid\(\)\)::text/);
+  assert.ok(sql.includes("and (storage.foldername(name))[1]='listings'"));
+  assert.match(sql, /l\.id::text=\(storage\.foldername\(name\)\)\[2\] and l\.seller_id=\(select auth\.uid\(\)\)/);
+  assert.match(sql, /marketplace_guard_media_path/);
   assert.doesNotMatch(sql, /service_role\s*key\s*=/i);
 });
