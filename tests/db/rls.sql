@@ -221,7 +221,7 @@ select public.set_tenant_move_out(
   (date_trunc('month', current_date) - interval '1 day')::date
 );
 select expect_count($$select count(*) from tenants where id = '20000000-0000-0000-0000-000000000001' and tenancy_status = 'ended' and ended_on = (date_trunc('month', current_date) - interval '1 day')::date$$, 1);
-select expect_count($rent$$select count(*) from leases where tenant_id = '20000000-0000-0000-0000-000000000001' and status = 'terminated'$$rent$, 1);
+select expect_count($rent$select count(*) from leases where tenant_id = '20000000-0000-0000-0000-000000000001' and status = 'terminated'$rent$, 1);
 select expect_error($rent$insert into leases (tenant_id, property_id, start_date, status)
   values ('20000000-0000-0000-0000-000000000001',
     '10000000-0000-0000-0000-000000000002', '2026-01-01', 'active')$rent$);
@@ -230,7 +230,7 @@ select expect_error($rent$insert into leases (tenant_id, property_id, start_date
     '10000000-0000-0000-0000-000000000002', current_date, 'terminated')$rent$);
 select expect_error($rent$update leases set status = 'active'
   where tenant_id = '20000000-0000-0000-0000-000000000001'$rent$);
-select expect_count($rent$$select count(*) from leases where tenant_id = '20000000-0000-0000-0000-000000000001' and status = 'terminated'$$rent$, 1);
+select expect_count($rent$select count(*) from leases where tenant_id = '20000000-0000-0000-0000-000000000001' and status = 'terminated'$rent$, 1);
 
 reset role;
 \echo Tenant move checks passed
