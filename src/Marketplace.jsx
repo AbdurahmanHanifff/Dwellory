@@ -72,9 +72,12 @@ export default function Marketplace() {
     return ()=>subscription.unsubscribe();
   },[]);
   useEffect(()=>{
-    if (!supabase || !user) { setSaved([]); return; }
+    if (!supabase || !user) { setSaved([]); setSavedSearches([]); return; }
     supabase.from("marketplace_favorites").select("listing_id").eq("user_id",user.id)
       .then(({data})=>setSaved((data||[]).map(x=>x.listing_id))).catch(()=>setSaved([]));
+    supabase.from("marketplace_saved_searches").select("id,name,filters").eq("user_id",user.id)
+      .order("created_at",{ascending:false}).limit(20)
+      .then(({data})=>setSavedSearches(data||[])).catch(()=>setSavedSearches([]));
   },[user]);
 
   const toggleSaved = async (id) => {
@@ -138,7 +141,6 @@ export default function Marketplace() {
     finally { setBusy(false); }
   };
 
-  const countries=useMemo(()=>COUNTRIES,[ ]);
   return <section className="marketplace">
     <div className="marketplace-hero">
       <div className="marketplace-eyebrow"><Globe2 size={15}/> DWELLORY · GLOBAL PROPERTY MARKETPLACE</div>
@@ -155,7 +157,13 @@ export default function Marketplace() {
         <input aria-label="Region or state" maxLength="120" placeholder="Region / state" value={region} onChange={e=>setRegion(e.target.value)}/>
         <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
       </div>
-      <button className="marketplace-primary" disabled={!supabase} onClick={()=>setShowForm(true)}><Plus size={16}/> List a property</button>
+      <div className="marketplace-toolbar-actions">
+        {user && <><button className="marketplace-secondary" onClick={saveSearch}>Save search</button>
+          <select aria-label="Saved searches" defaultValue="" onChange={e=>applySavedSearch(e.target.value)}>
+            <option value="">Saved searches</option>{savedSearches.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
+          </select></>}
+        <button className="marketplace-primary" disabled={!supabase} onClick={()=>setShowForm(true)}><Plus size={16}/> List a property</button>
+      </div>
     </div>
     {notice && <div className="marketplace-notice" role="status">{notice}<button aria-label="Dismiss" onClick={()=>setNotice("")}><X size={14}/></button></div>}
     {!supabase && <div className="marketplace-empty"><h3>Marketplace backend not connected yet</h3><p>The global marketplace interface is ready, but live listings require the Supabase project to be configured and migration 0013 to be applied. No sample properties are shown as real inventory.</p></div>}
