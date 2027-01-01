@@ -123,7 +123,7 @@ export function validateProperty({ name, address, units, occupied, value }) {
   return "";
 }
 
-export function validateTenant({ name, unit, rent, property, email, phone }, properties) {
+export function validateTenant({ name, unit, rent, property, email, phone, dueDay, start }, properties) {
   if (!String(name ?? "").trim()) return "Tenant name is required.";
   if (String(name).length > 160) return "Tenant name must be 160 characters or fewer.";
   if (!String(unit ?? "").trim()) return "Unit is required.";
@@ -131,6 +131,8 @@ export function validateTenant({ name, unit, rent, property, email, phone }, pro
   if (String(email ?? "").length > 254) return "Email is too long.";
   if (String(phone ?? "").length > 40) return "Phone is too long.";
   if (!properties.some((p) => String(p.id) === String(property))) return "Choose an existing property.";
+  if (!Number.isInteger(Number(dueDay)) || Number(dueDay) < 1 || Number(dueDay) > 28) return "Due day must be from 1 to 28.";
+  if (!date(start)) return "Rent start date must be a valid calendar date.";
   if (!Number.isFinite(Number(rent)) || Number(rent) <= 0 || Number(rent) > MAX_NUMERIC_12_2) return "Rent must be greater than zero and within the supported range.";
   return "";
 }
