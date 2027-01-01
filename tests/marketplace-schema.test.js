@@ -43,6 +43,9 @@ test("seller cannot self-publish or self-verify listings and organizations", () 
   assert.match(sql, /Only trusted marketplace moderation can change verification status/);
   assert.match(sql, /tg_op = 'INSERT' and \(new.verification_status <> 'unverified' or new.published_at is not null or new.expires_at is not null\)/);
   assert.match(sql, /Only trusted marketplace moderation can change organization verification/);
+  const orgGuardStart=sql.indexOf("create function public.marketplace_guard_organization_verification");
+  const orgGuardEnd=sql.indexOf("create trigger marketplace_organizations_trusted_fields",orgGuardStart);
+  assert.match(sql.slice(orgGuardStart,orgGuardEnd), /tg_op = 'INSERT' and new.verification_status <> 'unverified'/);
   assert.match(sql, /Only trusted marketplace moderation can approve listing media/);
   assert.match(sql, /Listing media ownership and storage identity cannot be changed/);
   assert.match(sql, /Only the invited member can accept an organization invitation/);
