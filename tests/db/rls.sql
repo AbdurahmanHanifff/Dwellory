@@ -296,8 +296,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select expect_count('select count(*) from marketplace_listings',0);
 select expect_error($$insert into marketplace_enquiries(listing_id,buyer_id,message)
 values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000b','Enquiry for an expired listing must fail')$$);
-select expect_error($insert into marketplace_reports(listing_id,reporter_id,reason)
-values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000b','fraud')$);
+select expect_error($$insert into marketplace_reports(listing_id,reporter_id,reason)
+values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000b','fraud')$$);
 reset role;
 set role service_role;
 insert into marketplace_listings(id,seller_id,organization_id,country_code,purpose,property_type,title,price_amount,currency_code,status)
@@ -307,10 +307,10 @@ values ('dwellory-listing-media','listings/30000000-0000-0000-0000-000000000004/
 reset role;
 set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
-select expect_error($insert into marketplace_listing_media(listing_id,seller_id,object_path,media_type)
-values ('30000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-00000000000b','listings/30000000-0000-0000-0000-000000000004/viewer.jpg','image')$);
-select expect_error($insert into storage.objects(bucket_id,name)
-values ('dwellory-listing-media','listings/30000000-0000-0000-0000-000000000004/viewer.jpg')$);
+select expect_error($$insert into marketplace_listing_media(listing_id,seller_id,object_path,media_type)
+values ('30000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-00000000000b','listings/30000000-0000-0000-0000-000000000004/viewer.jpg','image')$$);
+select expect_error($$insert into storage.objects(bucket_id,name)
+values ('dwellory-listing-media','listings/30000000-0000-0000-0000-000000000004/viewer.jpg')$$);
 select expect_error($update storage.objects set name='listings/30000000-0000-0000-0000-000000000004/renamed.jpg'
 where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0000-000000000004/seed.jpg'$);
 select expect_error($delete from storage.objects where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0000-000000000004/seed.jpg'$);
