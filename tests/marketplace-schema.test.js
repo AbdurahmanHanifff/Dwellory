@@ -26,6 +26,17 @@ test("public listing projection hides seller identifiers and exact coordinates",
   assert.match(view, /case when location_precision='exact' then location_lng else null end/);
   assert.ok(sql.includes("grant select on public.marketplace_public_listings"));
 });
+test("public media projection omits seller identifiers and excludes unapproved or expired media", () => {
+  const start = sql.indexOf("create view public.marketplace_public_listing_media");
+  const end = sql.indexOf(";", start);
+  const view = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
+  assert.ok(view, "public media projection must exist");
+  assert.doesNotMatch(view, /seller_id|moderation_status/);
+  assert.match(view, /m.moderation_status='approved'/);
+  assert.match(view, /l.status='published'/);
+  assert.ok(sql.includes("grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon"));
+});
+
 test("seller cannot self-publish or self-verify listings and organizations", () => {
   assert.match(sql, /Only trusted marketplace moderation can publish listings/);
   assert.match(sql, /Only trusted marketplace moderation can change verification status/);
