@@ -21,6 +21,9 @@ test("seller cannot self-publish or self-verify listings and organizations", () 
   assert.match(sql, /Only trusted marketplace moderation can change verification status/);
   assert.match(sql, /Only trusted marketplace moderation can change organization verification/);
   assert.match(sql, /Only trusted marketplace moderation can approve listing media/);
+  assert.match(sql, /Only the invited member can accept an organization invitation/);
+  assert.match(sql, /Members cannot change their own organization role/);
+  assert.match(sql, /Enquiry identity and buyer message cannot be changed/);
 });
 
 test("buyer, seller and organization data have row-level policies", () => {
