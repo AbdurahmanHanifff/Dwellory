@@ -1,16 +1,34 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /
+    directory: "/"
+    target-branch: development
     schedule:
       interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Guyana
     open-pull-requests-limit: 5
     groups:
-      production-and-build-dependencies:
+      npm-minor-patch:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: github-actions
-    directory: /
+    directory: "/"
+    target-branch: development
     schedule:
       interval: weekly
+      day: monday
+      time: "09:15"
+      timezone: America/Guyana
     open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
