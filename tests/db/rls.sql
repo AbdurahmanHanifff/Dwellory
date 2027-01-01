@@ -248,6 +248,18 @@ select expect_count('select count(*) from marketplace_listings',2);
 select expect_error($update marketplace_listings set status = 'published', published_at = now() where id = '30000000-0000-0000-0000-000000000001'$);
 select expect_error($insert into marketplace_listings(seller_id,country_code,purpose,property_type,title,price_amount,currency_code,status,published_at) values ('00000000-0000-0000-0000-00000000000a','GY','sale','house','Unreviewed public listing',1,'GYD','published',now())$);
 select expect_count('select count(*) from marketplace_favorites',1);
+insert into marketplace_organizations(id,owner_id,name,country_code)
+values ('40000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','Test Realty','GY');
+select expect_error($update marketplace_organizations set verification_status = 'verified' where id = '40000000-0000-0000-0000-000000000001'$);
+insert into marketplace_organization_members(organization_id,user_id,member_role,accepted_at)
+values ('40000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','admin',now());
+update marketplace_listings set organization_id = '40000000-0000-0000-0000-000000000001'
+where id = '30000000-0000-0000-0000-000000000002';
+insert into marketplace_listing_media(listing_id,seller_id,object_path,media_type)
+values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a',
+'00000000-0000-0000-0000-00000000000a/30000000-0000-0000-0000-000000000001/cover.jpg','image');
+select expect_error($update marketplace_listing_media set moderation_status = 'approved' where listing_id = '30000000-0000-0000-0000-000000000001'$);
+
 select expect_error($$insert into marketplace_listings(seller_id,country_code,purpose,property_type,title,price_amount,currency_code) values ('00000000-0000-0000-0000-00000000000b','GY','sale','house','Not your listing',1,'GYD')$$);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
 select expect_count('select count(*) from marketplace_listings',0);
