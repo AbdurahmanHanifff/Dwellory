@@ -51,9 +51,13 @@ export function rentState(tenant, payments, today = localDate()) {
   return { month, due, paid, balance: Math.round(balance * 100) / 100, status };
 }
 
-// Past months with no record yet; written before a rent change so they keep the old rent.
+// Past months with no record yet; write them before a rent change so they keep
+// the old rent. A former tenant's final month is historical too, so include it.
 export function missingMonths(tenant, payments, today = localDate()) {
-  return monthsBetween(tenant.start, today).filter((m) => m !== monthOf(today) && !monthRecord(tenant, payments, m).row);
+  const last = tenant.ended && tenant.ended < today ? tenant.ended : today;
+  return monthsBetween(tenant.start, last).filter((m) => (
+    (tenant.ended || m !== monthOf(today)) && !monthRecord(tenant, payments, m).row
+  ));
 }
 
 const addDays = (date, days) => {
