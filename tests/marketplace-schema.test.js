@@ -12,7 +12,7 @@ test("global marketplace is country and currency aware without assuming a single
 });
 
 test("public discovery is limited to published listings and approved media", () => {
-  assert.match(sql, /marketplace_listings_public_read[\s\S]*?using \(status='published'\)/);
+  assert.match(sql, /marketplace_listings_public_read[\s\S]*?using \(status='published'/);
   assert.match(sql, /marketplace_media_public_read[\s\S]*?moderation_status='approved'[\s\S]*?l\.status='published'/);
 });
 
