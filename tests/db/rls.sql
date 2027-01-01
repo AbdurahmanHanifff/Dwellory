@@ -29,10 +29,15 @@ insert into leases (tenant_id, property_id, start_date) values ('20000000-0000-0
 insert into maintenance_requests (property_id, title) values ('10000000-0000-0000-0000-000000000001', 'Leak');
 insert into expenses (description, amount) values ('Paint', 5);
 insert into storage.objects (bucket_id, name) values ('dwellory-private-docs', '00000000-0000-0000-0000-00000000000a/lease.pdf');
+-- A signed-in workspace owner is limited to 20 paid assistant requests per UTC day.
+select expect_count($select count(*) from generate_series(1, 20) g where public.claim_assistant_request('00000000-0000-0000-0000-00000000000a')$, 20);
+select expect_count($select count(*) from (select public.claim_assistant_request('00000000-0000-0000-0000-00000000000a') as ok) q where ok$, 0);
 select expect_error($$update properties set occupied_units = 3$$);
 select expect_error($$delete from properties$$);
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+-- Account B cannot spend against A's workspace before receiving an invitation.
+select expect_count($select count(*) from (select public.claim_assistant_request('00000000-0000-0000-0000-00000000000a') as ok) q where ok$, 0);
 select expect_count('select count(*) from ' || t, 0)
   from unnest(array['properties','tenants','leases','rent_payments','maintenance_requests','expenses','storage.objects']) t;
 -- B cannot write as A, or attach records to A's property or tenant.
@@ -54,6 +59,7 @@ reset role;
 set role anon;
 select expect_error('select * from ' || t)
   from unnest(array['properties','tenants','leases','rent_payments','maintenance_requests','expenses']) t;
+select expect_error($select public.claim_assistant_request('00000000-0000-0000-0000-00000000000a')$);
 reset role;
 
 -- Staff access: A adds B as a viewer, then promotes B to manager.
@@ -63,7 +69,9 @@ insert into team_members (member_email, role) values ('b@x.com', 'viewer');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
 select expect_count('select count(*) from properties', 1);
-select expect_count($$select count(*) from storage.objects$$, 1);
+select expect_count($select count(*) from storage.objects$, 1);
+-- A confirmed invited viewer may use their own quota for this workspace.
+select expect_count($select count(*) from (select public.claim_assistant_request('00000000-0000-0000-0000-00000000000a') as ok) q where ok$, 1);
 select expect_error($$insert into expenses (owner_id, description, amount) values ('00000000-0000-0000-0000-00000000000a', 'x', 1)$$);
 update properties set name = 'viewer edit';
 select expect_count($$select count(*) from properties where name = 'A house'$$, 1);
