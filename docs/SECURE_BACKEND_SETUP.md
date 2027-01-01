@@ -7,7 +7,8 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 - PostgreSQL tables for properties, tenants, leases, rent payments, maintenance requests and expenses.
 - Row-level security on every tenant-scoped table; owners manage their portfolios, invited confirmed viewers are read-only, and managers can write within the invited portfolio.
 - Tenant move-out updates and active lease termination run in one database transaction; the database rejects future and pre-tenancy move-out dates.
-- Rent changes snapshot missing historical months at the prior rent inside the same transaction; a database trigger also protects direct table updates.
+- Former tenants cannot be assigned active leases or leases that start after their move-out date, including through direct API writes.
+- Rent or tenancy-start changes snapshot missing historical months at the prior rent inside the same transaction; a database trigger also protects direct table updates.
 - Composite foreign keys tie related records to the same owner, preventing cross-account references.
 - Database checks for valid amounts, statuses, dates and lengths; indexes for common owner/date/status queries.
 - Automatic updated_at timestamps.
