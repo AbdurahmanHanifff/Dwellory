@@ -190,14 +190,20 @@ create trigger marketplace_listings_trusted_fields before insert or update on pu
 for each row execute function public.marketplace_guard_trusted_fields();
 
 create function public.marketplace_guard_media_moderation() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = '' as $
 begin
-  if current_user <> 'service_role' and new.moderation_status is distinct from old.moderation_status then
-    raise exception 'Only trusted marketplace moderation can approve listing media';
+  if current_user <> 'service_role' then
+    if new.moderation_status is distinct from old.moderation_status then
+      raise exception 'Only trusted marketplace moderation can approve listing media';
+    end if;
+    if new.listing_id is distinct from old.listing_id or new.seller_id is distinct from old.seller_id
+      or new.object_path is distinct from old.object_path then
+      raise exception 'Listing media ownership and storage identity cannot be changed';
+    end if;
   end if;
   return new;
 end;
-$$;
+$;
 
 create trigger marketplace_media_trusted_fields before update on public.marketplace_listing_media
 for each row execute function public.marketplace_guard_media_moderation();
