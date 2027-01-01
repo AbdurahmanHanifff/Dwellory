@@ -1,9 +1,9 @@
 // The two places records can live. Both expose the same actions to the UI.
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as cloud from "./cloud.js";
-import { missingMonths, normalize } from "./ledger.js";
+import { missingMonths, normalize, rentState } from "./ledger.js";
 import { seed } from "./seed.js";
-import { periodMonth } from "./dates.js";
+import { localDate, periodMonth } from "./dates.js";
 import { removeLocalRecord } from "./localRecords.js";
 
 const KEY = "dwellory-local";
@@ -112,7 +112,13 @@ export function useCloudStore(db, user) {
     uninvite: (id) => run(() => cloud.uninvite(db, id)),
     add: (kind, record) => run(() => cloud.addRecord(db, ws, kind, record)),
     update: (kind, record) => run(() => cloud.updateRecord(db, ws, kind, record, data)),
-    remove: (kind, record) => run(() => cloud.removeRecord(db, ws, kind, record)),
+    remove: (kind, record) => run(() => {
+      // Arrears can be calculated from tenancy dates even before a payment row exists.
+      if (kind === "tenants" && rentState(record, data.payments).balance > 0) {
+        return cloud.moveOut(db, ws, record, record.ended || localDate());
+      }
+      return cloud.removeRecord(db, ws, kind, record);
+    }),
     moveOut: (tenant, date) => run(() => cloud.moveOut(db, ws, tenant, date)),
     savePayment: (payment) => run(() => cloud.savePayment(db, ws, payment)),
     attach: (kind, record, file) => run(() => cloud.attach(db, ws, kind, record, file)),
