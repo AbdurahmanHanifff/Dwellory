@@ -30,6 +30,7 @@ export default function Marketplace() {
   const [busy,setBusy] = useState(false);
   const [form,setForm] = useState({title:"",country_code:"GY",region:"",locality:"",purpose:"sale",property_type:"house",price_amount:"",currency_code:"GYD",price_period:"total",bedrooms:"",bathrooms:"",land_area:"",land_area_unit:"sqft",description:""});
   const [message,setMessage] = useState("");
+  const [files,setFiles] = useState([]);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -108,6 +109,7 @@ export default function Marketplace() {
     event.preventDefault();
     if (!user) { setNotice("Sign in before submitting a listing."); return; }
     const title=clean(form.title), price=Number(form.price_amount);
+    if (files.length>8 || files.some(x=>x.size>20*1024*1024 || !["image/jpeg","image/png","image/webp","video/mp4"].includes(x.type))) { setNotice("Choose up to 8 JPG, PNG, WebP or MP4 files, each no larger than 20 MB."); return; }
     if (title.length<8 || !Number.isFinite(price) || price<=0 || !/^[A-Z]{2}$/.test(form.country_code) || !/^[A-Z]{3}$/.test(form.currency_code)) {
       setNotice("Enter a title of at least 8 characters, a valid country and currency code, and a price greater than zero."); return;
     }
@@ -121,9 +123,24 @@ export default function Marketplace() {
         land_area:form.land_area===""?null:Number(form.land_area),land_area_unit:form.land_area?form.land_area_unit:null,
         status:"pending_review",verification_status:"unverified"
       };
-      const {error:e}=await supabase.from("marketplace_listings").insert(row);
+      const {data:created,error:e}=await supabase.from("marketplace_listings").insert(row).select("id").single();
       if (e) throw e;
-      setShowForm(false); setForm({...form,title:"",description:"",price_amount:"",region:"",locality:""});
+      const bucket=supabase.storage.from("dwellory-listing-media"), uploaded=[];
+      try {
+        for (let i=0;i<files.length;i++) {
+          const file=files[i], ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"jpg";
+          const path=user.id+"/"+created.id+"/"+crypto.randomUUID()+"."+ext;
+          const {error:uploadError}=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+          if(uploadError) throw uploadError;
+          uploaded.push(path);
+          const {error:metaError}=await supabase.from("marketplace_listing_media").insert({listing_id:created.id,seller_id:user.id,object_path:path,media_type:file.type==="video/mp4"?"video":"image",alt_text:title,display_order:i,moderation_status:"pending"});
+          if(metaError) throw metaError;
+        }
+      } catch(uploadError) {
+        if(uploaded.length) await bucket.remove(uploaded);
+        throw uploadError;
+      }
+      setShowForm(false); setFiles([]); setForm({...form,title:"",description:"",price_amount:"",region:"",locality:""});
       setNotice("Your listing was submitted for review. It will appear publicly after moderation.");
     } catch(e) { setNotice(e.message||"Could not submit listing."); }
     finally { setBusy(false); }
@@ -188,6 +205,8 @@ export default function Marketplace() {
       <div className="marketplace-form-row"><label>Bedrooms<input type="number" min="0" max="100" value={form.bedrooms} onChange={e=>setForm({...form,bedrooms:e.target.value})}/></label><label>Bathrooms<input type="number" min="0" max="100" step="0.5" value={form.bathrooms} onChange={e=>setForm({...form,bathrooms:e.target.value})}/></label></div>
       <label>Land area<input type="number" min="0.01" step="any" value={form.land_area} onChange={e=>setForm({...form,land_area:e.target.value})}/></label>
       <label>Description<textarea rows="5" maxLength="12000" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>
+      <label>Photos / video (up to 8 files, 20 MB each)<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4" multiple onChange={e=>setFiles(Array.from(e.target.files||[]).slice(0,8))}/></label>
+      {files.length>0&&<p>{files.length} file(s) selected · {files.map(x=>x.name).join(", ")}</p>}
       <button className="marketplace-primary" disabled={busy} type="submit">{busy?"Submitting…":"Submit for review"}</button>
     </form></div>}
   </section>;
