@@ -231,3 +231,32 @@ select expect_count($rent$select count(*) from leases where tenant_id = '2000000
 
 reset role;
 \echo Tenant move checks passed
+
+
+-- Global marketplace isolation and public discovery checks.
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
+insert into marketplace_listings (id,seller_id,country_code,region,locality,purpose,property_type,title,price_amount,currency_code,status,published_at)
+values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','GY','Demerara-Mahaica','Georgetown','sale','house','Test global marketplace house',25000000,'GYD','published',now());
+insert into marketplace_listings (id,seller_id,country_code,purpose,property_type,title,price_amount,currency_code)
+values ('30000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-00000000000a','US','sale','land','Private draft listing',125000,'USD');
+insert into marketplace_favorites(user_id,listing_id)
+values ('00000000-0000-0000-0000-00000000000a','30000000-0000-0000-0000-000000000001');
+insert into marketplace_saved_searches(user_id,name,filters)
+values ('00000000-0000-0000-0000-00000000000a','Homes in Guyana','{"country_code":"GY","purpose":"sale"}');
+select expect_count('select count(*) from marketplace_listings',2);
+select expect_count('select count(*) from marketplace_favorites',1);
+select expect_error($$insert into marketplace_listings(seller_id,country_code,purpose,property_type,title,price_amount,currency_code) values ('00000000-0000-0000-0000-00000000000b','GY','sale','house','Not your listing',1,'GYD')$$);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+select expect_count('select count(*) from marketplace_listings',1);
+select expect_count('select count(*) from marketplace_favorites',0);
+select expect_error($$update marketplace_listings set title = 'Hijacked listing' where id = '30000000-0000-0000-0000-000000000001'$$);
+select expect_error($$insert into marketplace_favorites(user_id,listing_id) values ('00000000-0000-0000-0000-00000000000a','30000000-0000-0000-0000-000000000001')$$);
+reset role;
+set role anon;
+select expect_count('select count(*) from marketplace_listings',1);
+select expect_count('select count(*) from marketplace_listing_media',0);
+select expect_error('select * from marketplace_favorites');
+select expect_error('select * from marketplace_enquiries');
+select expect_error('select * from marketplace_reports');
+reset role;
