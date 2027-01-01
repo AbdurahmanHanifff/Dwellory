@@ -51,14 +51,24 @@ test("a tenant with history is ended instead of deleted", async () => {
   }]);
 });
 
-test("raising rent keeps the old amount for past unrecorded months", async () => {
+test("tenant rent changes use one atomic database operation", async () => {
   const before = { id: "t1", name: "A", property: "p", unit: "1", rent: 100, dueDay: 1, start: "2000-01-01" };
-  const db = fakeDb(() => ({ data: null }));
-  await updateRecord(db, "ws1", "tenants", { ...before, rent: 200 }, { tenants: [before], payments: [] });
-  const [method, rows, options] = db.calls[0].steps[0];
-  assert.equal(method, "upsert");
-  assert.ok(rows.length > 100 && rows.every((r) => r.amount_due === 100 && r.owner_id === "ws1"));
-  assert.equal(options.ignoreDuplicates, true);
+  const db = fakeDb();
+  await updateRecord(db, "ws1", "tenants", { ...before, rent: 200 });
+  assert.equal(db.calls.length, 1);
+  assert.equal(db.calls[0].table, "rpc");
+  assert.deepEqual(db.calls[0].steps[0], ["rpc", "update_tenant_with_rent_history", {
+    p_workspace_id: "ws1",
+    p_tenant_id: "t1",
+    p_property_id: "p",
+    p_unit_label: "1",
+    p_full_name: "A",
+    p_monthly_rent: 200,
+    p_rent_due_day: 1,
+    p_rent_start: "2000-01-01",
+    p_email: null,
+    p_phone: null,
+  }]);
 });
 
 test("attachments are limited to allowed types and sizes", async () => {
