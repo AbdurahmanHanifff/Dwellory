@@ -154,12 +154,19 @@ export function validateExpense({ title, amount, date: expenseDate }) {
   return "";
 }
 
-export function validateLease({ tenant, start, end, deposit, notes }, tenants) {
-  if (!tenants.some((t) => String(t.id) === String(tenant))) return "Choose an existing tenant.";
+export function validateLease({ tenant, start, end, deposit, notes, status }, tenants) {
+  const linkedTenant = tenants.find((t) => String(t.id) === String(tenant));
+  if (!linkedTenant) return "Choose an existing tenant.";
   if (String(notes ?? "").length > 4000) return "Lease notes are too long.";
   if (!date(start)) return "Lease start date is required.";
   if (end && !date(end)) return "Lease end must be a valid date.";
   if (end && end < start) return "Lease end cannot be before the start.";
+  if (linkedTenant.ended) {
+    if (status === "active") return "A former tenant cannot have an active lease. Undo the move-out first.";
+    if (start > linkedTenant.ended || (end && end > linkedTenant.ended)) {
+      return "A former tenant's lease dates cannot extend beyond their move-out date.";
+    }
+  }
   if (!Number.isFinite(Number(deposit)) || Number(deposit) < 0 || Number(deposit) > MAX_NUMERIC_12_2) return "Deposit is outside the supported range.";
   return "";
 }
