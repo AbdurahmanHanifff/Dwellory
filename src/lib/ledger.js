@@ -83,13 +83,14 @@ export function reminders(data, today = localDate()) {
   return out;
 }
 
-const icsText = (s) => String(s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/[,;]/g, "\\$&");
+const icsText = (s) => String(s).replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/[,;]/g, "\\$&");
+const icsUid = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 128) || "record";
 const icsDate = (date) => date.replaceAll("-", "");
 
 // An .ics file any calendar app can import, so reminders arrive without a paid email service.
 export function calendar(data, today = localDate(), now = new Date()) {
   const stamp = now.toISOString().replace(/[-:]|\.\d{3}/g, "");
-  const event = (uid, date, summary, extra = []) => ["BEGIN:VEVENT", `UID:${uid}@dwellory`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${icsDate(date)}`, `SUMMARY:${icsText(summary)}`, ...extra, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "TRIGGER:-P1D", "END:VALARM", "END:VEVENT"];
+  const event = (uid, date, summary, extra = []) => ["BEGIN:VEVENT", `UID:${icsUid(uid)}@dwellory`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${icsDate(date)}`, `SUMMARY:${icsText(summary)}`, ...extra, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "TRIGGER:-P1D", "END:VALARM", "END:VEVENT"];
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Dwellory//EN"];
   for (const t of data.tenants) {
     if (t.ended) continue;
