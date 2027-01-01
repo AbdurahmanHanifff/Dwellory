@@ -5,7 +5,9 @@
 Dwellory also includes a property-management workspace for landlords and property professionals. That workspace is a supply-side companion—not a substitute for the global marketplace. Public listings and private management records must remain separate.
 
 ## Current status
-The marketplace at /market/ is currently a preview: listings are samples and anything posted stays in the visitor's browser. It is not yet a live global listing service. The property-management workspace has local demo mode and optional Supabase account mode.
+The global marketplace is being built into the Dwellory workspace. It now has a country/currency-aware listing model, seller-owned listings, media metadata, favourites, saved searches, enquiries, reports, organization membership and server-enforced moderation in migration 0013. The new Marketplace workspace page reads published inventory and lets signed-in sellers submit listings for review.
+
+**It is not yet a live worldwide marketplace.** It requires a configured Supabase project with all migrations applied. Until a real backend is configured, the Marketplace page explains that no live inventory is connected. The separate /market/ route remains a Guyana-focused Lot & Key preview with sample listings; do not treat its demo inventory as real listings. The property-management workspace remains a separate supporting product.
 
 ## Product direction
 The delivery strategy is documented in docs/GLOBAL_MARKETPLACE_ROADMAP.md:
@@ -36,6 +38,8 @@ With accounts only:
 
 ## Backend and security
 - Supabase/PostgreSQL migrations in supabase/migrations, with row-level security
+- Migration 0013 adds the global marketplace schema and moderation gates; public reads are limited to published listings and approved media
+- Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then apply migrations before using live marketplace features
 - tests/db/run.sh applies migrations to PostgreSQL 16 test stand-ins and checks account, staff, storage and assistant-quota isolation; CI runs it
 - Hosted Supabase setup, email delivery, file uploads and the paid AI co-pilot have not been verified against a live project
 
