@@ -272,7 +272,7 @@ select expect_error($$insert into marketplace_listings(seller_id,country_code,pu
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
 select expect_count('select count(*) from marketplace_listings',0);
 select expect_count('select count(*) from marketplace_favorites',0);
-select expect_error($$update marketplace_listings set title = 'Hijacked listing' where id = '30000000-0000-0000-0000-000000000001'$$);
+select expect_count($with changed as (update marketplace_listings set title = 'Hijacked listing' where id = '30000000-0000-0000-0000-000000000001' returning 1) select count(*) from changed$,0);
 select expect_error($$insert into marketplace_favorites(user_id,listing_id) values ('00000000-0000-0000-0000-00000000000a','30000000-0000-0000-0000-000000000001')$$);
 reset role;
 set role anon;
