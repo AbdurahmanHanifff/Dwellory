@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [development]
-    paths: ['src/**', 'public/**', 'android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android-apk.yml']
+    paths: ['src/**', 'public/**', 'android/**', 'supabase/migrations/**', 'supabase/functions/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android-apk.yml']
 permissions:
   contents: read
 concurrency:
