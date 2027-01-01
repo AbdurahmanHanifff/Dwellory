@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense } from "../src/lib/validation.js";
+import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validateMoveOut } from "../src/lib/validation.js";
 
 const properties = [{ id: 7, name: "Rental" }];
+const tenants = [{ id: 4, name: "Tenant" }];
 
 test("accepts only backups with all expected array collections", () => {
   assert.equal(isValidBackup({ properties: [], tenants: [], maintenance: [], expenses: [] }), true);
   assert.equal(isValidBackup({ properties: [], tenants: [] }), false);
   assert.equal(isValidBackup(null), false);
+  assert.equal(isValidBackup([]), false);
 });
 
 test("property validation rejects missing name, invalid units and occupancy overflow", () => {
@@ -29,4 +31,18 @@ test("maintenance and expense validation rejects invalid records", () => {
   assert.match(validateExpense({ title: "Repair", amount: -1, date: "2026-01-01" }), /amount/i);
   assert.match(validateExpense({ title: "Repair", amount: 10, date: "not-a-date" }), /date/i);
   assert.equal(validateExpense({ title: "Repair", amount: 10, date: "2026-01-01" }), "");
+});
+
+test("date validation rejects impossible dates and accepts leap days", () => {
+  assert.match(validateExpense({ title: "Repair", amount: 10, date: "2026-02-31" }), /date/i);
+  assert.match(validateExpense({ title: "Repair", amount: 10, date: "2025-02-29" }), /date/i);
+  assert.equal(validateExpense({ title: "Repair", amount: 10, date: "2024-02-29" }), "");
+  assert.equal(isValidBackup({ properties: [], tenants: [{ name: "A", rent: 1, start: "2026-02-31" }], maintenance: [], expenses: [] }), false);
+});
+
+test("lease and move-out dates must be real calendar dates", () => {
+  assert.match(validateLease({ tenant: 4, start: "2026-02-31", end: "", deposit: 0 }, tenants), /start/i);
+  assert.match(validateLease({ tenant: 4, start: "2026-02-01", end: "2026-02-31", deposit: 0 }, tenants), /valid date/i);
+  assert.match(validateMoveOut("2026-04-31", "2026-01-01", "2026-12-31"), /valid date/i);
+  assert.equal(validateMoveOut("2026-04-30", "2026-01-01", "2026-12-31"), "");
 });
