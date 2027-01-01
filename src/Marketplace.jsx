@@ -31,6 +31,10 @@ export default function Marketplace() {
   const [form,setForm] = useState({title:"",country_code:"GY",region:"",locality:"",purpose:"sale",property_type:"house",price_amount:"",currency_code:"GYD",price_period:"total",bedrooms:"",bathrooms:"",land_area:"",land_area_unit:"sqft",description:""});
   const [message,setMessage] = useState("");
   const [files,setFiles] = useState([]);
+  const [showAuth,setShowAuth] = useState(false);
+  const [authMode,setAuthMode] = useState("in");
+  const [authEmail,setAuthEmail] = useState("");
+  const [authPassword,setAuthPassword] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -82,7 +86,7 @@ export default function Marketplace() {
   },[user]);
 
   const toggleSaved = async (id) => {
-    if (!user) { setNotice("Sign in to save properties."); return; }
+    if (!user) { setShowAuth(true); return; }
     const exists=saved.includes(id);
     setSaved(old=>exists?old.filter(x=>x!==id):[...old,id]);
     const result=exists
@@ -92,7 +96,7 @@ export default function Marketplace() {
   };
 
   const saveSearch = async () => {
-    if (!user) { setNotice("Sign in to save searches."); return; }
+    if (!user) { setShowAuth(true); return; }
     const name=window.prompt("Name this search (for example, 3-bedroom homes in Georgetown):");
     if (!name || !name.trim()) return;
     const filters={term,country,purpose,type,currency,region,sort};
@@ -107,7 +111,7 @@ export default function Marketplace() {
 
   const submitListing = async (event) => {
     event.preventDefault();
-    if (!user) { setNotice("Sign in before submitting a listing."); return; }
+    if (!user) { setShowAuth(true); return; }
     const title=clean(form.title), price=Number(form.price_amount);
     if (files.length>8 || files.some(x=>x.size>20*1024*1024 || !["image/jpeg","image/png","image/webp","video/mp4"].includes(x.type))) { setNotice("Choose up to 8 JPG, PNG, WebP or MP4 files, each no larger than 20 MB."); return; }
     if (title.length<8 || !Number.isFinite(price) || price<=0 || !/^[A-Z]{2}$/.test(form.country_code) || !/^[A-Z]{3}$/.test(form.currency_code)) {
@@ -146,8 +150,26 @@ export default function Marketplace() {
     finally { setBusy(false); }
   };
 
+  const submitAuth = async (event) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true); setNotice("");
+    try {
+      const result = authMode==="up"
+        ? await supabase.auth.signUp({email:authEmail,password:authPassword})
+        : await supabase.auth.signInWithPassword({email:authEmail,password:authPassword});
+      if (result.error) throw result.error;
+      if (authMode==="up" && !result.data.session) {
+        setShowAuth(false); setNotice("Check your email to confirm your account, then sign in.");
+      } else {
+        setShowAuth(false); setAuthPassword("");
+      }
+    } catch(e) { setNotice(e.message||"Could not authenticate."); }
+    finally { setBusy(false); }
+  };
+
   const sendEnquiry = async () => {
-    if (!user) { setNotice("Sign in to contact the seller."); return; }
+    if (!user) { setShowAuth(true); return; }
     if (!selected || message.trim().length<10) { setNotice("Write a message of at least 10 characters."); return; }
     setBusy(true);
     try {
@@ -179,7 +201,9 @@ export default function Marketplace() {
           <select aria-label="Saved searches" defaultValue="" onChange={e=>applySavedSearch(e.target.value)}>
             <option value="">Saved searches</option>{savedSearches.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
           </select></>}
-        <button className="marketplace-primary" disabled={!supabase} onClick={()=>setShowForm(true)}><Plus size={16}/> List a property</button>
+        {supabase && !user && <button className="marketplace-secondary" onClick={()=>{setAuthMode("in");setShowAuth(true);}}>Sign in</button>}
+        {supabase && user && <button className="marketplace-secondary" onClick={()=>supabase.auth.signOut()}>Sign out</button>}
+        <button className="marketplace-primary" disabled={!supabase} onClick={()=>user?setShowForm(true):setShowAuth(true)}><Plus size={16}/> List a property</button>
       </div>
     </div>
     {notice && <div className="marketplace-notice" role="status">{notice}<button aria-label="Dismiss" onClick={()=>setNotice("")}><X size={14}/></button></div>}
@@ -196,6 +220,7 @@ export default function Marketplace() {
       </article>)}</div>}
     </div>}
     {selected && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Property details"><div className="marketplace-dialog"><button className="marketplace-close" onClick={()=>setSelected(null)} aria-label="Close"><X/></button><div className="marketplace-detail-cover">{selected.cover?<img src={selected.cover} alt="Property cover"/>:<Globe2 size={40}/>}</div><div className="marketplace-card-location">{[selected.locality,selected.region,selected.country_code].filter(Boolean).join(", ")}</div><h2>{selected.title}</h2><h3>{money(selected.price_amount,selected.currency_code)}</h3><p>{selected.description||"The seller has not added a description."}</p><p>{selected.bedrooms??"—"} bedrooms · {selected.bathrooms??"—"} bathrooms · {selected.property_type.replace("_"," ")}</p><p className="marketplace-disclaimer">Listing information is supplied by the seller. Verification status is shown separately; always perform independent legal and ownership checks.</p><label>Message seller<textarea rows="4" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Ask about availability, viewing or property details."/></label><button className="marketplace-primary" disabled={busy} onClick={sendEnquiry}><MessageCircle size={16}/> Send enquiry</button></div></div>}
+    {showAuth && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Account access"><form className="marketplace-dialog marketplace-form" onSubmit={submitAuth}><button type="button" className="marketplace-close" onClick={()=>setShowAuth(false)} aria-label="Close"><X/></button><h2>{authMode==="in"?"Sign in to Dwellory":"Create your Dwellory account"}</h2><p>Accounts let you save properties, contact sellers and publish listings.</p><label>Email<input type="email" required autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)}/></label><label>Password<input type="password" required minLength="8" autoComplete={authMode==="up"?"new-password":"current-password"} value={authPassword} onChange={e=>setAuthPassword(e.target.value)}/></label><button className="marketplace-primary" disabled={busy} type="submit">{busy?"Please wait…":authMode==="in"?"Sign in":"Create account"}</button><button className="marketplace-secondary" type="button" onClick={()=>setAuthMode(authMode==="in"?"up":"in")}>{authMode==="in"?"Create an account":"I already have an account"}</button></form></div>}
     {showForm && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Create listing"><form className="marketplace-dialog marketplace-form" onSubmit={submitListing}><button type="button" className="marketplace-close" onClick={()=>setShowForm(false)} aria-label="Close"><X/></button><h2>List a property</h2><p>New listings are reviewed before becoming public. Do not include private identity documents in the description.</p>
       <label>Listing title<input required minLength="8" maxLength="160" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label>
       <div className="marketplace-form-row"><label>Country code<input required maxLength="2" value={form.country_code} onChange={e=>setForm({...form,country_code:e.target.value.toUpperCase()})}/></label><label>Currency code<input required maxLength="3" value={form.currency_code} onChange={e=>setForm({...form,currency_code:e.target.value.toUpperCase()})}/></label></div>
