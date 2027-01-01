@@ -253,7 +253,7 @@ export default function App({ store, email, signOut }) {
         {nav.map(([n, I]) => (
           <button key={n} className={page === n ? "active" : ""} onClick={() => { setPage(n); setMobile(false); }}><I size={17} />{n}</button>
         ))}
-        <a className="market-link" href="/market/index.html"><Building2 size={17} />Guyana marketplace preview</a>
+        <a className="market-link" href="/marketplace/"><Globe2 size={17} />Global property marketplace</a><a className="market-link" href="/market/index.html"><Building2 size={17} />Guyana marketplace preview</a>
         <small>{cloud ? `Signed in · ${store.role || ""}` : "Local demo workspace"}</small>
       </aside>
       <main>
