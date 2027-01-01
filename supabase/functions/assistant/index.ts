@@ -5,13 +5,18 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
-  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
+  // Fail closed: configure the exact frontend origin before enabling this paid endpoint.
+  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "null",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
 };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
+  if (!req.headers.get("content-type")?.toLowerCase().includes("application/json")) return reply({ error: "JSON is required." }, 415);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   const allowed = (Deno.env.get("ASSISTANT_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
   if (!key || !allowed.length) return reply({ error: "The assistant is not set up yet." }, 503);
@@ -24,8 +29,9 @@ Deno.serve(async (req) => {
   if (!user) return reply({ error: "Sign in first." }, 401);
   if (!allowed.includes((user.email ?? "").toLowerCase())) return reply({ error: "This account is not allowed to use the assistant." }, 403);
 
-  const { question, workspace } = await req.json().catch(() => ({}));
-  if (typeof question !== "string" || !question.trim() || question.length > 1000 || typeof workspace !== "string") return reply({ error: "Ask a question of up to 1000 characters." }, 400);
+  const body = await req.json().catch(() => null);
+  const { question, workspace } = body ?? {};
+  if (!body || typeof question !== "string" || !question.trim() || question.length > 1000 || typeof workspace !== "string" || workspace.length > 64) return reply({ error: "Ask a question of up to 1000 characters." }, 400);
 
   const read = async (table: string, columns: string) => {
     const { data, error } = await db.from(table).select(columns).eq("owner_id", workspace).limit(1000);

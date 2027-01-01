@@ -87,3 +87,12 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select expect_count('select count(*) from properties', 0);
 reset role;
 \echo RLS checks passed
+
+-- Moving a tenant to another property carries their lease and maintenance along.
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
+insert into properties (id, name, unit_count) values ('10000000-0000-0000-0000-000000000002', 'Second house', 1);
+update tenants set property_id = '10000000-0000-0000-0000-000000000002' where id = '20000000-0000-0000-0000-000000000001';
+select expect_count($$select count(*) from leases where property_id = '10000000-0000-0000-0000-000000000002'$$, 1);
+reset role;
+\echo Tenant move checks passed

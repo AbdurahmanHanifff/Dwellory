@@ -4,6 +4,7 @@ import { isValidBackup, validateProperty, validateTenant, validateMaintenance, v
 import { localDate } from "./lib/dates.js";
 import { calendar, monthRecord, monthsBetween, reminders, rentState } from "./lib/ledger.js";
 import { printReceipt } from "./lib/receipt.js";
+import { toCsv } from "./lib/csv.js";
 import Form from "./Form.jsx";
 import { Assistant, Team } from "./Account.jsx";
 
@@ -109,6 +110,7 @@ export default function App({ store, email, signOut }) {
   }
 
   function pay(t) {
+    if (t.start > today) return alert(`Rent for ${t.name} starts on ${t.start}. Record payments from that date.`);
     const months = monthsBetween(t.start, today).filter((m) => { const r = monthRecord(t, d.payments, m); return r.paid < r.due; });
     if (!months.length) return alert("Nothing is owed by this tenant.");
     const first = monthRecord(t, d.payments, months[0]);
@@ -281,7 +283,7 @@ export default function App({ store, email, signOut }) {
             <section className="panel"><h3>Rent this month</h3>{tenantTable(d.tenants)}</section>
             <section className="panel">
               <h3>Payments received</h3>
-              {d.payments.filter((p) => p.paid > 0).sort((a, b) => b.paidOn.localeCompare(a.paidOn)).map((p) => (
+              {d.payments.filter((p) => p.paid > 0).sort((a, b) => String(b.paidOn || "").localeCompare(String(a.paidOn || ""))).map((p) => (
                 <p key={p.id}>{tenantName(p.tenant)} · {p.month.slice(0, 7)} · {cash(p.paid)} of {cash(p.due)} · {label(METHODS, p.method)}
                   <button onClick={() => receipt(p)}>Receipt</button>{canWrite && <button onClick={() => clearPayment(p)}>Reverse</button>}
                 </p>
@@ -305,6 +307,8 @@ export default function App({ store, email, signOut }) {
               <p>General expenses: {cash(sum(d.expenses.filter((e) => !e.property), (e) => e.amount))}</p>
               <p>Rent from removed tenants is not included. If a repair is both a maintenance cost and an expense, it counts twice.</p>
               <button className="add" onClick={() => save(`dwellory-backup-${today}.json`, "application/json", JSON.stringify(d, null, 2))}>Download JSON {cloud ? "export" : "backup"}</button>
+              <button className="add" onClick={() => save(`dwellory-payments-${today}.csv`, "text/csv", toCsv([["Tenant", "Property", "Month", "Due", "Paid", "Method", "Reference", "Date paid"], ...d.payments.map((p) => [tenantName(p.tenant), byId(d.tenants, p.tenant) ? prop(byId(d.tenants, p.tenant).property) : "", p.month.slice(0, 7), p.due, p.paid, label(METHODS, p.method), p.reference, p.paidOn])]))}>Download payments (CSV)</button>
+              <button className="add" onClick={() => save(`dwellory-expenses-${today}.csv`, "text/csv", toCsv([["Date", "Expense", "Category", "Property", "Amount"], ...d.expenses.map((e) => [e.date, e.title, label(CATEGORIES, e.category), e.property ? prop(e.property) : "General", e.amount])]))}>Download expenses (CSV)</button>
               <button className="add" onClick={() => save("dwellory-reminders.ics", "text/calendar", calendar(d, today))}>Download calendar reminders</button>
             </section>
           )}

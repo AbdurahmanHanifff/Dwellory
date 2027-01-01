@@ -5,7 +5,7 @@ import { calendar, monthsBetween, normalize, reminders, rentState } from "../src
 import { receiptHtml } from "../src/lib/receipt.js";
 import { validatePayment } from "../src/lib/validation.js";
 
-const tenant = { id: 1, name: "A, B", rent: 100, dueDay: 5, start: "2026-01-15" };
+const tenant = { id: 1, name: "A, B", rent: 100, dueDay: 5, start: "2026-01-01" };
 const paid = (month, amount) => ({ tenant: 1, month, due: 100, paid: amount });
 
 test("dates use the local calendar day", () => {
@@ -56,4 +56,20 @@ test("old demo data is upgraded", () => {
 
 test("receipts escape record text", () => {
   assert.doesNotMatch(receiptHtml([["Tenant", "<script>x</script>"]]), /<script>/);
+});
+
+
+test("future-start tenant has no current rent or arrears", () => {
+  const future = { id: 2, name: "Future tenant", rent: 120000, dueDay: 1, start: "2027-02-15" };
+  assert.deepEqual(rentState(future, [], "2027-01-10"), {
+    month: "2027-01-01", due: 0, paid: 0, balance: 0, status: "Not started",
+  });
+});
+
+test("future-start tenant becomes billable in the start month", () => {
+  const future = { id: 2, name: "Future tenant", rent: 120000, dueDay: 1, start: "2027-02-15" };
+  const result = rentState(future, [], "2027-02-20");
+  assert.equal(result.due, 120000);
+  assert.equal(result.balance, 120000);
+  assert.equal(result.status, "Overdue");
 });

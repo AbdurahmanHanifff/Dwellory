@@ -1,6 +1,25 @@
+const text = (v) => typeof v === "string";
+const number = (v) => typeof v === "number" && Number.isFinite(v);
+const date = (v) => text(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+// Fields the screens depend on. Anything else may be absent in older backups.
+const SHAPES = {
+  properties: (p) => text(p.name) && number(p.units) && number(p.occupied),
+  tenants: (t) => text(t.name) && number(t.rent) && (t.start === undefined || date(t.start)),
+  maintenance: (m) => text(m.title),
+  expenses: (e) => text(e.title) && number(e.amount),
+  leases: (l) => date(l.start) && (!l.end || date(l.end)),
+  payments: (p) => date(p.month) && number(p.due) && number(p.paid),
+};
+const OPTIONAL = ["leases", "payments"];
+
 export function isValidBackup(value) {
   if (!value || typeof value !== "object") return false;
-  return ["properties", "tenants", "maintenance", "expenses"].every((key) => Array.isArray(value[key]));
+  return Object.entries(SHAPES).every(([key, ok]) => {
+    const list = value[key];
+    if (list === undefined) return OPTIONAL.includes(key);
+    return Array.isArray(list) && list.every((item) => item && typeof item === "object" && ok(item));
+  });
 }
 
 export function validateProperty({ name, address, units, occupied, value }) {
