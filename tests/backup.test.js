@@ -17,6 +17,7 @@ test("backups with broken records are refused", () => {
   }
 });
 
-test("csv quotes text and defuses formulas", () => {
+test("csv quotes text and defuses formulas, including whitespace-prefixed formulas", () => {
   assert.equal(toCsv([['=1+1', 'a,"b"', -5]]), '\uFEFF\'=1+1,"a,""b""",-5\r\n');
+  assert.equal(toCsv([[" =1+1", "\t+SUM(A1:A2)", "\n@cmd"]]), "\uFEFF' =1+1,'\t+SUM(A1:A2),\"'\n@cmd\"\r\n");
 });
