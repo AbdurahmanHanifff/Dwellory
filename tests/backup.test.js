@@ -70,7 +70,7 @@ test("backup IDs cannot inject calendar lines or unbounded identifiers", () => {
     expenses: [],
   };
   assert.equal(isValidBackup(good), true);
-  assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "tenant\\r\\nBEGIN:VEVENT" }] }), false);
+  assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "tenant" + String.fromCharCode(13, 10) + "BEGIN:VEVENT" }] }), false);
   assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "tenant/one" }] }), false);
   assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "x".repeat(129) }] }), false);
 });
