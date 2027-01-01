@@ -198,6 +198,31 @@ for all to authenticated using (exists(select 1 from public.marketplace_organiza
 with check (exists(select 1 from public.marketplace_organizations o where o.id=organization_id and o.owner_id=(select auth.uid())));
 create policy marketplace_org_members_self_read on public.marketplace_organization_members
 for select to authenticated using (user_id=(select auth.uid()));
+create policy marketplace_org_members_self_accept on public.marketplace_organization_members
+for update to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
+
+create function public.marketplace_guard_member_acceptance() returns trigger
+language plpgsql set search_path = '' as $
+begin
+  if current_user <> 'service_role' then
+    if tg_op = 'INSERT' and new.accepted_at is not null then
+      raise exception 'Organization invitations must be accepted by the invited member';
+    end if;
+    if tg_op = 'UPDATE' then
+      if new.accepted_at is distinct from old.accepted_at and old.user_id is distinct from (select auth.uid()) then
+        raise exception 'Only the invited member can accept an organization invitation';
+      end if;
+      if new.member_role is distinct from old.member_role and old.user_id = (select auth.uid()) then
+        raise exception 'Members cannot change their own organization role';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$;
+create trigger marketplace_org_member_acceptance_guard
+before insert or update on public.marketplace_organization_members
+for each row execute function public.marketplace_guard_member_acceptance();
 
 create policy marketplace_listings_public_read on public.marketplace_listings
 for select to anon,authenticated using (status='published');
