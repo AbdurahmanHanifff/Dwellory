@@ -27,6 +27,15 @@ export function rentState(tenant, payments, today = localDate()) {
     return { month, due: 0, paid: 0, balance: 0, status: "Not started" };
   }
   const { due, paid } = monthRecord(tenant, payments, month);
+  // After moving out, everything billed up to the final month is owed at once.
+  if (tenant.ended) {
+    const owing = monthsBetween(tenant.start, tenant.ended).reduce((sum, m) => {
+      const record = monthRecord(tenant, payments, m);
+      return sum + Math.max(0, record.due - record.paid);
+    }, 0);
+    const billedNow = monthOf(tenant.ended) === month;
+    return { month, due: billedNow ? due : 0, paid: billedNow ? paid : 0, balance: Math.round(owing * 100) / 100, status: "Moved out" };
+  }
   const lateNow = Number(today.slice(8, 10)) > tenant.dueDay;
   let balance = 0;
   for (const m of monthsBetween(tenant.start, today)) {
@@ -79,6 +88,7 @@ export function calendar(data, today = localDate(), now = new Date()) {
   const event = (uid, date, summary, extra = []) => ["BEGIN:VEVENT", `UID:${uid}@dwellory`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${icsDate(date)}`, `SUMMARY:${icsText(summary)}`, ...extra, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "TRIGGER:-P1D", "END:VALARM", "END:VEVENT"];
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Dwellory//EN"];
   for (const t of data.tenants) {
+    if (t.ended) continue;
     const from = t.start > today ? t.start : today;
     let date = `${from.slice(0, 7)}-${String(t.dueDay).padStart(2, "0")}`;
     if (date < from) date = `${nextMonth(monthOf(from)).slice(0, 7)}-${String(t.dueDay).padStart(2, "0")}`;

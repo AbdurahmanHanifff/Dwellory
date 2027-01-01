@@ -73,3 +73,12 @@ test("future-start tenant becomes billable in the start month", () => {
   assert.equal(result.balance, 120000);
   assert.equal(result.status, "Overdue");
 });
+
+test("a former tenant owes up to the final month and no further", () => {
+  const left = { ...tenant, ended: "2026-02-10" };
+  const state = rentState(left, [paid("2026-01-01", 100)], "2026-06-20");
+  assert.equal(state.status, "Moved out");
+  assert.equal(state.balance, 100);
+  assert.equal(state.due, 0);
+  assert.doesNotMatch(calendar({ tenants: [left], payments: [], leases: [], maintenance: [] }, "2026-06-20"), /Rent due/);
+});

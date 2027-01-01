@@ -43,6 +43,11 @@ export function useLocalStore() {
       }
       return next;
     }),
+    moveOut: async (tenant, date) => setData((v) => ({
+      ...v,
+      tenants: v.tenants.map((t) => (t.id === tenant.id ? { ...t, ended: date } : t)),
+      leases: v.leases.map((l) => (date && l.tenant === tenant.id && l.status === "active" ? { ...l, status: "terminated" } : l)),
+    })),
     savePayment: async (payment) => setData((v) => ({
       ...v,
       payments: [{ ...payment, id: payment.id ?? newId() }, ...v.payments.filter((p) => !(p.tenant === payment.tenant && p.month === payment.month))],
@@ -107,6 +112,7 @@ export function useCloudStore(db, user) {
     add: (kind, record) => run(() => cloud.addRecord(db, ws, kind, record)),
     update: (kind, record) => run(() => cloud.updateRecord(db, ws, kind, record, data)),
     remove: (kind, record) => run(() => cloud.removeRecord(db, ws, kind, record)),
+    moveOut: (tenant, date) => run(() => cloud.moveOut(db, ws, tenant, date)),
     savePayment: (payment) => run(() => cloud.savePayment(db, ws, payment)),
     attach: (kind, record, file) => run(() => cloud.attach(db, ws, kind, record, file)),
     openDocument: async (path) => {
