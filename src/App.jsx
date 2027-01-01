@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles, LogOut } from "lucide-react";
-import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment, validateMoveOut } from "./lib/validation.js";
+import { validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment, validateMoveOut } from "./lib/validation.js";
+import { parseBackupFile, serializeBackup } from "./lib/backup.js";
 import { localDate } from "./lib/dates.js";
 import { calendar, monthRecord, monthsBetween, reminders, rentState } from "./lib/ledger.js";
 import { printReceipt } from "./lib/receipt.js";
@@ -207,16 +208,21 @@ export default function App({ store, email, signOut }) {
     </p>
   ));
 
+  function exportBackup() {
+    try {
+      save(`dwellory-backup-${today}.json`, "application/json", serializeBackup(d));
+    } catch (err) {
+      alert("Could not export backup: " + err.message);
+    }
+  }
+
   async function restore(e) {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
     try {
-      // Backups contain JSON records, not attachments. Bound import size before
-      // reading/parsing so an accidental huge file cannot exhaust WebView memory.
-      if (file.size > 5 * 1024 * 1024) throw Error("Backup files must be 5 MB or smaller.");
-      const x = JSON.parse(await file.text());
-      if (!isValidBackup(x)) throw Error("Backup format is invalid");
+      // The same bounded parser is used by the automated tests and export flow.
+      const x = await parseBackupFile(file);
       if (!confirm("Replace all current local records with this backup?")) return;
       store.replace(x);
       alert("Backup restored successfully.");
@@ -333,7 +339,7 @@ export default function App({ store, email, signOut }) {
               })}
               <p>General expenses: {cash(sum(d.expenses.filter((e) => !e.property), (e) => e.amount))}</p>
               <p>If a repair is both a maintenance cost and an expense, it counts twice.</p>
-              <button className="add" onClick={() => save(`dwellory-backup-${today}.json`, "application/json", JSON.stringify(d, null, 2))}>Download JSON {cloud ? "export" : "backup"}</button>
+              <button className="add" onClick={exportBackup}>Download JSON {cloud ? "export" : "backup"}</button>
               <button className="add" onClick={() => save(`dwellory-payments-${today}.csv`, "text/csv", toCsv([["Tenant", "Property", "Month", "Due", "Paid", "Method", "Reference", "Date paid"], ...d.payments.map((p) => [tenantName(p.tenant), byId(d.tenants, p.tenant) ? prop(byId(d.tenants, p.tenant).property) : "", p.month.slice(0, 7), p.due, p.paid, label(METHODS, p.method), p.reference, p.paidOn])]))}>Download payments (CSV)</button>
               <button className="add" onClick={() => save(`dwellory-expenses-${today}.csv`, "text/csv", toCsv([["Date", "Expense", "Category", "Property", "Amount"], ...d.expenses.map((e) => [e.date, e.title, label(CATEGORIES, e.category), e.property ? prop(e.property) : "General", e.amount])]))}>Download expenses (CSV)</button>
               <button className="add" onClick={() => save("dwellory-reminders.ics", "text/calendar", calendar(d, today))}>Download calendar reminders</button>
