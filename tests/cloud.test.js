@@ -67,7 +67,7 @@ test("failed attachment metadata update cleans up the newly uploaded file", asyn
   }) };
   await assert.rejects(
     attach(db, "ws1", "leases", { id: "lease-1" }, { type: "application/pdf", size: 100 }),
-    /denied/,
+    (error) => error?.message === "denied",
   );
   assert.equal(removed.length, 1);
   assert.match(removed[0], /^ws1\/leases\/lease-1\/[0-9a-f-]+\.pdf$/);
