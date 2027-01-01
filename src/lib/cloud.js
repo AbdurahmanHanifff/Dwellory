@@ -29,8 +29,8 @@ export const KINDS = {
   },
   maintenance: {
     table: "maintenance_requests",
-    from: (r) => ({ id: r.id, title: r.title, property: r.property_id, unit: r.unit_label, priority: r.priority, status: r.status, cost: num(r.actual_cost), dueDate: r.due_date || "", notes: r.description }),
-    to: (m) => ({ title: text(m.title), property_id: m.property, unit_label: text(m.unit), priority: m.priority, status: m.status, actual_cost: m.cost, due_date: m.dueDate || null, description: text(m.notes), completed_at: m.status === "completed" ? new Date().toISOString() : null }),
+    from: (r) => ({ id: r.id, title: r.title, property: r.property_id, unit: r.unit_label, priority: r.priority, status: r.status, cost: num(r.actual_cost), dueDate: r.due_date || "", notes: r.description, completedAt: r.completed_at || "" }),
+    to: (m) => ({ title: text(m.title), property_id: m.property, unit_label: text(m.unit), priority: m.priority, status: m.status, actual_cost: m.cost, due_date: m.dueDate || null, description: text(m.notes), completed_at: m.status === "completed" ? m.completedAt || new Date().toISOString() : null }),
   },
   expenses: {
     table: "expenses",

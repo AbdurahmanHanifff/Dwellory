@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { attach, loadAll, removeRecord, updateRecord } from "../src/lib/cloud.js";
+import { KINDS, attach, loadAll, removeRecord, updateRecord } from "../src/lib/cloud.js";
 
 function fakeDb(reply = () => ({ data: [] })) {
   const calls = [];
@@ -48,4 +48,11 @@ test("raising rent keeps the old amount for past unrecorded months", async () =>
 test("attachments are limited to allowed types and sizes", async () => {
   await assert.rejects(attach({}, "ws", "leases", { id: 1 }, { type: "text/html", size: 1 }), /PDF/);
   await assert.rejects(attach({}, "ws", "leases", { id: 1 }, { type: "application/pdf", size: 11e6 }), /10 MB/);
+});
+
+test("editing a finished job keeps its completion date", () => {
+  const row = { status: "completed", completed_at: "2026-01-05T10:00:00Z", title: "t", description: "", unit_label: "" };
+  const job = KINDS.maintenance.from(row);
+  assert.equal(KINDS.maintenance.to({ ...job, notes: "x" }).completed_at, row.completed_at);
+  assert.equal(KINDS.maintenance.to({ ...job, status: "open" }).completed_at, null);
 });
