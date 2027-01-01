@@ -178,3 +178,16 @@ test("cloud reads continue until every 1000-row page is loaded", async () => {
     [0, 999], [1000, 1999],
   ]);
 });
+
+
+test("a deleted record stays successful when best-effort document cleanup fails", async () => {
+  const db = fakeDb();
+  db.storage = { from: () => ({
+    remove: async () => { throw new Error("temporary storage outage"); },
+  }) };
+  await assert.doesNotReject(removeRecord(db, "ws1", "expenses", {
+    id: "expense-1", document: "ws1/expenses/expense-1/receipt.pdf",
+  }));
+  assert.equal(db.calls.length, 1);
+  assert.equal(db.calls[0].table, "expenses");
+});
