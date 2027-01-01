@@ -20,24 +20,44 @@ const date = (v) => {
 
 // Validate financial and relationship invariants while allowing fields added in
 // newer app versions to be absent from older backups.
+const oneOf = (value, options) => value === undefined || options.includes(value);
+const optionalText = (value, max, { nonEmpty = false } = {}) => (
+  value === undefined || (text(value) && value.length <= max && (!nonEmpty || !!value.trim()))
+);
 const SHAPES = {
-  properties: (p) => text(p.name) && !!p.name.trim()
+  properties: (p) => text(p.name) && !!p.name.trim() && p.name.length <= 120
     && Number.isInteger(p.units) && p.units > 0 && p.units <= MAX_INTEGER
     && Number.isInteger(p.occupied) && p.occupied >= 0 && p.occupied <= p.units
     && (p.value === undefined || (number(p.value) && p.value >= 0 && p.value <= MAX_NUMERIC_14_2))
-    && (p.address === undefined || (text(p.address) && p.address.length <= 500)),
-  tenants: (t) => text(t.name) && !!t.name.trim() && number(t.rent) && t.rent > 0 && t.rent <= MAX_NUMERIC_12_2
+    && optionalText(p.address, 500),
+  tenants: (t) => text(t.name) && !!t.name.trim() && t.name.length <= 160
+    && number(t.rent) && t.rent > 0 && t.rent <= MAX_NUMERIC_12_2
+    && optionalText(t.unit, 40, { nonEmpty: true })
+    && optionalText(t.email, 254) && optionalText(t.phone, 40)
     && (t.dueDay === undefined || (Number.isInteger(t.dueDay) && t.dueDay >= 1 && t.dueDay <= 28))
     && (t.start === undefined || date(t.start)) && (!t.ended || date(t.ended)),
-  maintenance: (m) => text(m.title) && !!m.title.trim()
+  maintenance: (m) => text(m.title) && !!m.title.trim() && m.title.length <= 180
+    && optionalText(m.unit, 40) && optionalText(m.notes, 5000)
+    && oneOf(m.priority, ["low", "normal", "high", "urgent"])
+    && oneOf(m.status, ["open", "scheduled", "in_progress", "completed", "cancelled"])
     && (m.cost === undefined || (number(m.cost) && m.cost >= 0 && m.cost <= MAX_NUMERIC_12_2))
-    && (!m.dueDate || date(m.dueDate)),
-  expenses: (e) => text(e.title) && !!e.title.trim() && number(e.amount) && e.amount > 0 && e.amount <= MAX_NUMERIC_12_2
-    && (!e.date || date(e.date)),
+    && (!m.dueDate || date(m.dueDate))
+    && optionalText(m.completedAt, 40),
+  expenses: (e) => text(e.title) && !!e.title.trim() && e.title.length <= 240
+    && number(e.amount) && e.amount > 0 && e.amount <= MAX_NUMERIC_12_2
+    && (!e.date || date(e.date))
+    && oneOf(e.category, ["repairs", "utilities", "insurance", "tax", "management", "supplies", "other"])
+    && optionalText(e.document, 1024),
   leases: (l) => date(l.start) && (!l.end || (date(l.end) && l.end >= l.start))
-    && (l.deposit === undefined || (number(l.deposit) && l.deposit >= 0 && l.deposit <= MAX_NUMERIC_12_2)),
+    && (l.deposit === undefined || (number(l.deposit) && l.deposit >= 0 && l.deposit <= MAX_NUMERIC_12_2))
+    && oneOf(l.status, ["draft", "active", "expired", "terminated"])
+    && optionalText(l.notes, 4000) && optionalText(l.document, 1024),
   payments: (p) => date(p.month) && p.month.endsWith("-01")
-    && number(p.due) && p.due >= 0 && p.due <= MAX_NUMERIC_12_2 && number(p.paid) && p.paid >= 0 && p.paid <= p.due,
+    && number(p.due) && p.due >= 0 && p.due <= MAX_NUMERIC_12_2
+    && number(p.paid) && p.paid >= 0 && p.paid <= p.due
+    && oneOf(p.method, ["manual", "bank_transfer", "cash", "other"])
+    && optionalText(p.reference, 160)
+    && (!p.paidOn || date(p.paidOn)),
 };
 const OPTIONAL = ["leases", "payments"];
 
