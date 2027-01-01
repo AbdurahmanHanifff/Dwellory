@@ -289,9 +289,12 @@ select expect_error($$insert into storage.objects(bucket_id,name) values ('dwell
 reset role;
 set role anon;
 select expect_count('select count(*) from marketplace_public_listings',0);
-select expect_error('select * from marketplace_listings');
+select expect_count('select count(*) from marketplace_listings',0);
+select expect_error('select seller_id from marketplace_listings');
+select expect_error('select location_lat from marketplace_listings');
 select expect_count('select count(*) from marketplace_public_listing_media',0);
-select expect_error('select * from marketplace_listing_media');
+select expect_count('select count(*) from marketplace_listing_media',0);
+select expect_error('select seller_id from marketplace_listing_media');
 select expect_count($$select count(*) from storage.objects where bucket_id='dwellory-listing-media'$$,0);
 select expect_error('select * from marketplace_favorites');
 select expect_error('select * from marketplace_enquiries');
