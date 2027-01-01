@@ -60,8 +60,8 @@ test("a tenant with no history and no rent yet due can be removed", () => {
   const data = base();
   data.leases = [];
   data.payments = [];
-  data.tenants[0] = { ...data.tenants[0], start: "2026-03-10", dueDay: 28 };
-  const next = removeLocalRecord(data, "tenants", data.tenants[0], "2026-03-10");
+  data.tenants[0] = { ...data.tenants[0], start: "2027-01-15", dueDay: 28 };
+  const next = removeLocalRecord(data, "tenants", data.tenants[0], "2026-12-31");
 
   assert.equal(next.tenants.length, 0);
 });
