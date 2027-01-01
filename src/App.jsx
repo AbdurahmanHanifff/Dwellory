@@ -252,6 +252,7 @@ export default function App({ store, email, signOut }) {
         {nav.map(([n, I]) => (
           <button key={n} className={page === n ? "active" : ""} onClick={() => { setPage(n); setMobile(false); }}><I size={17} />{n}</button>
         ))}
+        <a className="market-link" href="/market/index.html"><Building2 size={17} />Buy or rent property</a>
         <small>{cloud ? `Signed in · ${store.role || ""}` : "Local demo workspace"}</small>
       </aside>
       <main>

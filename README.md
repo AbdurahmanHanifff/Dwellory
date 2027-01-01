@@ -16,6 +16,9 @@ With accounts only:
 - Staff access as viewer or manager
 - Optional AI co-pilot, off until you set it up (see `docs/SECURE_BACKEND_SETUP.md`)
 
+## Property marketplace
+Lot & Key, for buying and renting houses and land in Guyana, is served at `/market/`. It is a preview: listings are samples and anything posted stays in the visitor's browser.
+
 ## Android app
 **[View Android build runs](https://github.com/AbdurahmanHanifff/Dwellory/actions/workflows/android-apk.yml)**. Open the latest successful `Build Android APK` run and download the `dwellory-apk` artifact. GitHub artifacts are temporary (30 days); these are test builds, not Play Store releases. Pushes to `development` that change the app build a new artifact. Password reset is done on the website.
 
