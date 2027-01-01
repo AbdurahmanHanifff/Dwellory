@@ -316,6 +316,7 @@ where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0
 select expect_count($$with changed as (delete from storage.objects where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0000-000000000004/seed.jpg' returning 1) select count(*) from changed$$,0);
 reset role;
 set role anon;
+select set_config('request.jwt.claims','{}',false);
 select expect_count('select count(*) from marketplace_public_listings',0);
 select expect_count('select count(id) from marketplace_listings',0);
 select expect_error('select seller_id from marketplace_listings');
