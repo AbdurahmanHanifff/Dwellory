@@ -14,7 +14,7 @@ The global marketplace is being built into the Dwellory workspace. It now has a 
 - Buyers can filter by country code, region, sale/rent purpose, property type and seller currency; save favourites/searches and contact sellers after signing in.
 - Sellers can submit country-aware listings and upload up to eight image/video files; submissions remain private until separately moderated.
 - Administrators with server-controlled `app_metadata.role=admin` can review listings and media after the `marketplace-moderate` Edge Function is deployed.
-- Public search uses a safe database view that omits seller IDs and masks non-exact coordinates. Listing prices remain in the original currency; price sorting is only enabled after a currency filter is selected.
+- Public search uses a safe database view that omits seller IDs and all exact address/coordinate fields; public discovery currently exposes only locality and region-level location. Listing prices remain in the original currency; price sorting is only enabled after a currency filter is selected.
 - The global marketplace is not production-live until the Supabase project, migration 0013, auth, storage and moderation function are configured and tested. There is no seeded live inventory.
 
 ## Product direction
