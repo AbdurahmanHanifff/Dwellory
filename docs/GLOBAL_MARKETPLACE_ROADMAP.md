@@ -1,5 +1,7 @@
 # Dwellory: global property marketplace product strategy
 
+> **Implementation snapshot (1 January 2027):** The first global marketplace database migration (0013) and an initial Marketplace workspace page are committed on development. The page supports published-listing discovery, country-code/purpose/type/currency filters, approved listing photos, favourites, seller listing submissions for review and buyer enquiries. These features require a configured Supabase project and the migration to be applied. The legacy /market/ route remains a Guyana-specific demo and is not the global marketplace. The platform is not yet production-ready or live worldwide.
+
 ## Product vision
 Dwellory is intended to become the world's trusted marketplace for houses, apartments, land and commercial property: the Amazon of real estate. It should make discovering, evaluating, comparing, contacting, buying and renting property feel consistent across countries while respecting local laws and market practices.
 
@@ -58,7 +60,7 @@ Ranking should prioritize relevance, listing quality, freshness, completeness an
 
 ## Delivery sequence
 ### Stage 1 — Marketplace foundation
-Replace the browser-only /market/ sample experience with a real, account-backed listing marketplace. Establish country/currency/location model, listing lifecycle, media storage, public read policies, owner/agent write permissions, moderation states, seed-free demo data and integration tests. Keep the management workspace operational and separate.
+Replace the browser-only /market/ sample experience with a real, account-backed listing marketplace. **Foundation started:** migration 0013 adds country/currency-aware listings, organizations and membership, media metadata, favourites, saved searches, enquiries and reports; RLS separates public published inventory from seller drafts and private records. Server-side triggers prevent sellers self-publishing or self-verifying listings/media. The initial React Marketplace page supports discovery, seller submission for review, favourites and enquiries. Remaining Stage 1 work: connect a real hosted Supabase project, apply and verify migrations in that project, finish image uploads and moderation operations, and run end-to-end tests. Keep the management workspace operational and separate.
 
 ### Stage 2 — Buyer discovery
 Deliver responsive search, filters, map browsing, listing detail pages, favourites, saved searches and shareable URLs. Add country/currency formatting and accessible empty/loading/error states. Measure search-to-detail and detail-to-enquiry conversion.
