@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { KINDS, attach, loadAll, moveOut, removeRecord, savePayment, updateRecord } from "../src/lib/cloud.js";
 import { localDate } from "../src/lib/dates.js";
 
+function fakeFile(type, bytes, size = bytes.length) {
+  const data = Uint8Array.from(bytes);
+  return {
+    type, size,
+    slice: (start, end) => ({ arrayBuffer: async () => data.slice(start, end).buffer }),
+  };
+}
+
 function fakeDb(reply = () => ({ data: [] })) {
   const calls = [];
   return {
@@ -74,13 +82,26 @@ test("failed attachment metadata update cleans up the newly uploaded file", asyn
     remove: async (paths) => { removed.push(...paths); return { data: [], error: null }; },
   }) };
   await assert.rejects(
-    attach(db, "ws1", "leases", { id: "lease-1" }, { type: "application/pdf", size: 100 }),
+    attach(db, "ws1", "leases", { id: "lease-1" }, fakeFile("application/pdf", [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])),
     (error) => error?.message === "denied",
   );
   assert.equal(removed.length, 1);
   assert.match(removed[0], /^ws1\/leases\/lease-1\/[0-9a-f-]+\.pdf$/);
 });
 
+
+
+test("attachments reject content that does not match the declared MIME type", async () => {
+  const db = { storage: { from: () => { throw new Error("storage must not be touched"); } } };
+  await assert.rejects(
+    attach(db, "ws1", "leases", { id: "lease-1" }, fakeFile("application/pdf", [0x3c, 0x68, 0x74, 0x6d, 0x6c])),
+    /contents do not match/i,
+  );
+  await assert.rejects(
+    attach(db, "ws1", "leases", { id: "lease-2" }, { type: "application/pdf", size: 100 }),
+    /could not be verified/i,
+  );
+});
 
 test("unsupported attachment types are rejected before storage is touched", async () => {
   const db = { storage: { from: () => { throw new Error("storage should not be called"); } } };
