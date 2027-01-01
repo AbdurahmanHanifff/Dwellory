@@ -57,7 +57,7 @@ export default function Marketplace() {
       if (e) throw e;
       const rows=data||[];
       if (rows.length) {
-        const {data:media,error:mediaError}=await supabase.from("marketplace_public_listing_media").select("listing_id,object_path,media_type,display_order").in("listing_id",rows.map(x=>x.id)).eq("moderation_status","approved").order("display_order",{ascending:true});
+        const {data:media,error:mediaError}=await supabase.from("marketplace_public_listing_media").select("listing_id,object_path,media_type,display_order").in("listing_id",rows.map(x=>x.id)).order("display_order",{ascending:true});
         if (mediaError) throw mediaError;
         const covers={};
         await Promise.all((media||[]).filter(m=>m.media_type==="image").map(async m=>{
