@@ -45,7 +45,7 @@ select expect_count('select count(*) from ' || t, 0)
   from unnest(array['properties','tenants','leases','rent_payments','maintenance_requests','expenses','storage.objects']) t;
 -- B cannot write as A, or attach records to A's property or tenant.
 -- A non-member cannot move out a tenant in A's workspace.
-select expect_error($select public.set_tenant_move_out('00000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-000000000001', '2026-02-01')$);
+select expect_error($$select public.set_tenant_move_out('00000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-000000000001', '2026-02-01')$$);
 select expect_error($$insert into properties (owner_id, name, unit_count) values ('00000000-0000-0000-0000-00000000000a', 'x', 1)$$);
 select expect_error($$insert into tenants (property_id, unit_label, full_name, monthly_rent) values ('10000000-0000-0000-0000-000000000001', '2', 'x', 1)$$);
 select expect_error($$insert into rent_payments (tenant_id, period_month, amount_due) values ('20000000-0000-0000-0000-000000000001', '2026-02-01', 1)$$);
@@ -57,7 +57,7 @@ update properties set name = 'taken';
 delete from expenses;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
-select expect_count($$select count(*) from properties where name = 'A house'$$, 1);
+select expect_count($$select count(*) from properties where name = 'A house'$$$, 1);
 select expect_count('select count(*) from expenses', 1);
 
 reset role;
@@ -80,10 +80,10 @@ select expect_count('select count(*) from storage.objects', 1);
 select expect_count('select count(*) from (select public.claim_assistant_request(''00000000-0000-0000-0000-00000000000a'') as ok) q where ok', 1);
 select expect_error($$insert into expenses (owner_id, description, amount) values ('00000000-0000-0000-0000-00000000000a', 'x', 1)$$);
 update properties set name = 'viewer edit';
-select expect_count($$select count(*) from properties where name = 'A house'$$, 1);
+select expect_count($$select count(*) from properties where name = 'A house'$$$, 1);
 -- A viewer cannot promote themselves.
 update team_members set role = 'manager';
-select expect_count($$select count(*) from team_members where role = 'viewer'$$, 1);
+select expect_count($$select count(*) from team_members where role = 'viewer'$$$, 1);
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 update team_members set role = 'manager';
@@ -107,7 +107,7 @@ set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 insert into properties (id, name, unit_count) values ('10000000-0000-0000-0000-000000000002', 'Second house', 1);
 update tenants set property_id = '10000000-0000-0000-0000-000000000002' where id = '20000000-0000-0000-0000-000000000001';
-select expect_count($select count(*) from leases where property_id = '10000000-0000-0000-0000-000000000002'$, 1);
+select expect_count($$select count(*) from leases where property_id = '10000000-0000-0000-0000-000000000002'$$, 1);
 
 -- Tenant move-out and active lease termination commit together.
 select public.set_tenant_move_out(
@@ -115,7 +115,7 @@ select public.set_tenant_move_out(
   '20000000-0000-0000-0000-000000000001',
   '2026-03-31'
 );
-select expect_count($select count(*) from tenants where id = '20000000-0000-0000-0000-000000000001' and tenancy_status = 'ended' and ended_on = '2026-03-31'$, 1);
-select expect_count($select count(*) from leases where tenant_id = '20000000-0000-0000-0000-000000000001' and status = 'terminated'$, 1);
+select expect_count($$select count(*) from tenants where id = '20000000-0000-0000-0000-000000000001' and tenancy_status = 'ended' and ended_on = '2026-03-31'$$, 1);
+select expect_count($$select count(*) from leases where tenant_id = '20000000-0000-0000-0000-000000000001' and status = 'terminated'$$, 1);
 reset role;
 \echo Tenant move checks passed
