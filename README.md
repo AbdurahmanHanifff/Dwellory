@@ -5,17 +5,16 @@
 Dwellory also includes a property-management workspace for landlords and property professionals. That workspace is a supply-side companion—not a substitute for the global marketplace. Public listings and private management records must remain separate.
 
 ## Current status
-The global marketplace is being built into the Dwellory workspace. It now has a country/currency-aware listing model, seller-owned listings, media metadata, favourites, saved searches, enquiries, reports, organization membership and server-enforced moderation in migration 0013. The new Marketplace workspace page reads published inventory and lets signed-in sellers submit listings for review.
+The global marketplace is implemented as a first connected product slice. The Dwellory Supabase project is connected; migrations 0010–0014 have been applied; the `marketplace-moderate` Edge Function is deployed with JWT verification; and the Vercel project already has its public Supabase URL and publishable key configured for production and preview.
 
-**It is not yet a live worldwide marketplace.** It requires a configured Supabase project with migrations 0001–0013 applied, the marketplace-moderate Edge Function deployed, and trusted administrator metadata configured. Until a real backend is configured, the Marketplace page explains that no live inventory is connected. The separate /market/ route remains a Guyana-focused Lot & Key preview with sample listings; do not treat its demo inventory as real listings. The property-management workspace remains a separate supporting product.
-
+**The live marketplace is still empty and not yet end-to-end verified.** At the time of backend setup, the Supabase project had no auth users, listings or organizations. The first owner account must be created and granted a server-controlled administrator role before the moderation workflow can be exercised. The separate `/market/` route remains a Guyana-focused Lot & Key sample preview; its sample listings are not real inventory.
 ## Global marketplace experience
 - Public browsing: `/marketplace/` (no account required to view published inventory).
 - Buyers can filter by country code, region, sale/rent purpose, property type and seller currency; save favourites/searches and contact sellers after signing in.
 - Sellers can submit country-aware listings and upload up to eight image/video files; submissions remain private until separately moderated.
 - Administrators with server-controlled `app_metadata.role=admin` can review listings and media after the `marketplace-moderate` Edge Function is deployed.
-- Public search uses a safe database view that omits seller IDs and all exact address/coordinate fields; public discovery currently exposes only locality and region-level location. Listing prices remain in the original currency; price sorting is only enabled after a currency filter is selected.
-- The global marketplace is not production-live until the Supabase project, migration 0013, auth, storage and moderation function are configured and tested. There is no seeded live inventory.
+- Public search uses privacy-safe database views that omit seller IDs. Exact addresses and coordinates are exposed only when the seller explicitly selects exact location visibility; hidden/approximate settings expose locality and region only. Listing prices remain in the original currency; price sorting is only enabled after a currency filter is selected.
+- The marketplace backend and moderation function are connected, but the first owner/admin account, real listing flow, media approval, enquiries and report resolution still need an end-to-end test. There is no seeded live inventory.
 
 ## Product direction
 The delivery strategy is documented in docs/GLOBAL_MARKETPLACE_ROADMAP.md:
@@ -46,12 +45,13 @@ With accounts only:
 
 ## Backend and security
 - Supabase/PostgreSQL migrations in supabase/migrations, with row-level security
-- Migration 0013 adds the global marketplace schema and moderation gates; public reads are limited to published listings and approved media
-- Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then apply migrations before using live marketplace features
+- Migrations 0013–0014 add the global marketplace schema, privacy-safe public projections and consolidated RLS policies
+- The Dwellory Supabase project has migrations through 0014 applied and the marketplace-moderate Edge Function deployed
+- Vercel production/preview already have VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY configured
 - tests/db/run.sh applies migrations to PostgreSQL 16 test stand-ins and checks account, staff, storage and assistant-quota isolation; CI runs it
-- Hosted Supabase setup, email delivery, file uploads and the paid AI co-pilot have not been verified against a live project
+- Live seller signup, listing/media upload, moderation, enquiry and report workflows have not yet been end-to-end verified; the project currently has no marketplace users or listings
 
 Do not store real tenant data until the hosted setup checks pass. Local demo records stay in this browser and are not encrypted; JSON exports are also unencrypted. Online payments, e-signatures and automated email/SMS reminders are not wired.
 
 ## Development
-Run npm install, npm test, npm run dev; build with npm run build. Work on development; keep main unchanged until owner approval. Production deployment, paid services, real payment integrations and production data require explicit owner approval. See docs/SECURE_BACKEND_SETUP.md before attempting backend setup.
+Run npm install, npm test, npm run dev; build with npm run build. Work on development; keep main unchanged until owner approval. Production deployment, paid services, real payment integrations and production data require explicit owner approval. See docs/SECURE_BACKEND_SETUP.md for the property-management backend and docs/MARKETPLACE_BACKEND_SETUP.md for marketplace deployment and administrator setup.
