@@ -121,6 +121,17 @@ create index marketplace_media_listing_idx on public.marketplace_listing_media(l
 create index marketplace_enquiries_seller_lookup_idx on public.marketplace_enquiries(listing_id,created_at desc);
 create index marketplace_saved_searches_user_idx on public.marketplace_saved_searches(user_id,created_at desc);
 
+-- Safe public projection: never expose seller UUIDs or private/exact coordinates through public search.
+create view public.marketplace_public_listings with (security_barrier=true) as
+select id,country_code,region,locality,address_display,
+  case when location_precision='exact' then location_lat else null end as location_lat,
+  case when location_precision='exact' then location_lng else null end as location_lng,
+  purpose,property_type,title,description,price_amount,currency_code,price_period,
+  bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,
+  verification_status,published_at,expires_at
+from public.marketplace_listings
+where status='published' and (expires_at is null or expires_at > now());
+
 create function public.marketplace_set_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -130,19 +141,24 @@ end;
 $$;
 
 create function public.marketplace_guard_trusted_fields() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = '' as $
 begin
   if current_user <> 'service_role' then
-    if new.status = 'published' and old.status is distinct from new.status then
-      raise exception 'Only trusted marketplace moderation can publish listings';
-    end if;
-    if new.verification_status is distinct from old.verification_status then
+    if tg_op = 'INSERT' and new.verification_status <> 'unverified' then
       raise exception 'Only trusted marketplace moderation can change verification status';
+    end if;
+    if tg_op = 'UPDATE' then
+      if new.status = 'published' and old.status is distinct from new.status then
+        raise exception 'Only trusted marketplace moderation can publish listings';
+      end if;
+      if new.verification_status is distinct from old.verification_status then
+        raise exception 'Only trusted marketplace moderation can change verification status';
+      end if;
     end if;
   end if;
   return new;
 end;
-$$;
+$;
 
 create function public.marketplace_guard_organization_verification() returns trigger
 language plpgsql set search_path = '' as $$
@@ -162,7 +178,7 @@ $$;
 create trigger marketplace_organizations_trusted_fields before insert or update on public.marketplace_organizations
 for each row execute function public.marketplace_guard_organization_verification();
 
-create trigger marketplace_listings_trusted_fields before update on public.marketplace_listings
+create trigger marketplace_listings_trusted_fields before insert or update on public.marketplace_listings
 for each row execute function public.marketplace_guard_trusted_fields();
 
 create function public.marketplace_guard_media_moderation() returns trigger
@@ -307,7 +323,7 @@ for update to authenticated using (exists(select 1 from public.marketplace_listi
 with check (exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())));
 
 create policy marketplace_reports_authenticated_insert on public.marketplace_reports
-for insert to authenticated with check (reporter_id=(select auth.uid()));
+for insert to authenticated with check (reporter_id=(select auth.uid()) and status='open');
 create policy marketplace_reports_reporter_read on public.marketplace_reports
 for select to authenticated using (reporter_id=(select auth.uid()));
 
@@ -360,8 +376,9 @@ for delete to authenticated using (
 
 revoke all on public.marketplace_organizations,public.marketplace_organization_members,public.marketplace_favorites,
   public.marketplace_saved_searches,public.marketplace_enquiries,public.marketplace_reports from anon;
-revoke all on public.marketplace_listings,public.marketplace_listing_media from anon;
-grant select on public.marketplace_listings,public.marketplace_listing_media to anon;
+revoke all on public.marketplace_listings from anon;
+revoke all on public.marketplace_listing_media from anon;
+grant select on public.marketplace_public_listings,public.marketplace_listing_media to anon;
 grant select,insert,update,delete on public.marketplace_organizations,public.marketplace_organization_members,
   public.marketplace_listings,public.marketplace_listing_media,public.marketplace_favorites,
   public.marketplace_saved_searches,public.marketplace_enquiries,public.marketplace_reports to authenticated;
