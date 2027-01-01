@@ -28,7 +28,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 8. Test account deletion, export, backup/restore, password recovery, and session expiration. Establish retention, privacy notice, data deletion, support and incident-response procedures before onboarding real users.
 
 ## Global marketplace setup
-1. Apply migrations `0013`–`0015` after `0001`–`0012`. The public marketplace is available at `/marketplace/`; it reads only published listings from `marketplace_public_listings`.
+1. Apply migrations `0013`–`0016` after `0001`–`0012`. The public marketplace is available at `/marketplace/`; it reads only published listings from `marketplace_public_listings`.
 2. Deploy the moderation function: `supabase functions deploy marketplace-moderate`. It requires the Supabase project URL, anon key and service-role key in the Edge Function environment; never put the service-role key in frontend variables.
 3. Assign administrator access only to trusted staff by setting `raw_app_meta_data` (not user-editable `raw_user_meta_data`) for the intended Auth user in the Supabase SQL Editor:
    ```sql
