@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await db.from(table).select(columns)
         .eq("owner_id", workspace)
+        .order("id", { ascending: true })
         .range(offset, offset + pageSize - 1);
       if (error) throw error;
       const page = (data ?? []) as unknown as Record<string, any>[];
