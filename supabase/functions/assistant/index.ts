@@ -82,6 +82,11 @@ Deno.serve(async (req) => {
   if (accessError) return reply({ error: "Could not verify workspace access." }, 403);
   if (canRead !== true) return reply({ error: "You do not have access to this workspace." }, 403);
 
+  // Enforce the request cap before loading portfolio data or calling the paid model.
+  const { data: claimed, error: quotaError } = await db.rpc("claim_assistant_request", { workspace });
+  if (quotaError) return reply({ error: "Could not verify the assistant usage limit." }, 503);
+  if (claimed !== true) return reply({ error: "You have reached the daily assistant limit or no longer have workspace access." }, 429);
+
   // Supabase/PostgREST caps a response page. Read every page so portfolio
   // totals do not silently ignore records after the first 1,000.
   const read = async (table: string, columns: string) => {
@@ -123,11 +128,6 @@ Deno.serve(async (req) => {
       expensesAllTimeByCategory: byCategory,
     };
 
-    // Claim a quota slot only after access and all portfolio reads have succeeded.
-    // This avoids charging a daily request for failures that never reach the paid API.
-    const { data: claimed, error: quotaError } = await db.rpc("claim_assistant_request", { workspace });
-    if (quotaError) return reply({ error: "Could not verify the assistant usage limit." }, 503);
-    if (claimed !== true) return reply({ error: "You have reached the daily assistant limit or no longer have workspace access." }, 429);
 
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
