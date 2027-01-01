@@ -103,6 +103,7 @@ export async function removeRecord(db, ws, kind, record) {
     // A tenant with history is ended rather than deleted, so the ledger is kept.
     if (kind !== "tenants" || error.code !== "23503") throw error;
     check(await db.from(table).update({ tenancy_status: "ended", ended_on: localDate() }).eq("id", record.id).eq("owner_id", ws));
+    check(await db.from("leases").update({ status: "terminated" }).eq("tenant_id", record.id).eq("owner_id", ws).eq("status", "active"));
     return;
   }
   if (record.document) await db.storage.from(BUCKET).remove([record.document]);
