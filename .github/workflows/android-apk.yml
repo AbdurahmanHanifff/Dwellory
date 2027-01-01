@@ -15,7 +15,7 @@ jobs:
     env:
       # Browser-safe public values, the same ones the website ships.
       VITE_SUPABASE_URL: https://bryqzxyfkfqgzzhordxq.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_aO_uS95PXlYWy-7-d3lDOQ_Uz60sgnP
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_aO_uS95PXlYWy_7-d3lDOQ_Uz60sgnP
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
