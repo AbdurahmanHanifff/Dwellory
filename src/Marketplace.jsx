@@ -33,6 +33,10 @@ export default function Marketplace() {
   const [files,setFiles] = useState([]);
   const [moderation,setModeration] = useState({listings:[],media:[]});
   const [showModeration,setShowModeration] = useState(false);
+  const [showSeller,setShowSeller] = useState(false);
+  const [sellerListings,setSellerListings] = useState([]);
+  const [sellerEnquiries,setSellerEnquiries] = useState([]);
+  const [sellerLoading,setSellerLoading] = useState(false);
   const [moderationLoading,setModerationLoading] = useState(false);
   const [showAuth,setShowAuth] = useState(false);
   const [authMode,setAuthMode] = useState("in");
@@ -89,6 +93,38 @@ export default function Marketplace() {
       .order("created_at",{ascending:false}).limit(20)
       .then(({data})=>setSavedSearches(data||[])).catch(()=>setSavedSearches([]));
   },[user]);
+
+  const loadSellerData = useCallback(async () => {
+    if (!supabase || !user) { setSellerListings([]); setSellerEnquiries([]); return; }
+    setSellerLoading(true);
+    const {data:listings,error:listingError}=await supabase.from("marketplace_listings")
+      .select("id,title,country_code,region,locality,purpose,property_type,price_amount,currency_code,status,created_at,expires_at")
+      .eq("seller_id",user.id).order("created_at",{ascending:false}).limit(100);
+    if(listingError) setNotice(listingError.message);
+    const rows=listings||[]; setSellerListings(rows);
+    if(rows.length) {
+      const {data:enquiries,error:enquiryError}=await supabase.from("marketplace_enquiries")
+        .select("id,listing_id,buyer_id,message,contact_email,status,created_at")
+        .in("listing_id",rows.map(x=>x.id)).order("created_at",{ascending:false}).limit(100);
+      if(enquiryError) setNotice(enquiryError.message);
+      setSellerEnquiries(enquiries||[]);
+    } else setSellerEnquiries([]);
+    setSellerLoading(false);
+  },[user]);
+
+  useEffect(()=>{ loadSellerData(); },[loadSellerData]);
+
+  const changeListingStatus = async (id,status) => {
+    setBusy(true);
+    const {error:e}=await supabase.from("marketplace_listings").update({status}).eq("id",id).eq("seller_id",user.id);
+    if(e) setNotice(e.message); else { setNotice("Listing status updated."); await loadSellerData(); await load(); }
+    setBusy(false);
+  };
+
+  const changeEnquiryStatus = async (id,status) => {
+    const {error:e}=await supabase.from("marketplace_enquiries").update({status}).eq("id",id);
+    if(e) setNotice(e.message); else setSellerEnquiries(old=>old.map(x=>x.id===id?{...x,status}:x));
+  };
 
   const loadModerationQueue = useCallback(async () => {
     if (!supabase || !isAdmin) { setModeration({listings:[],media:[]}); return; }
@@ -227,12 +263,27 @@ export default function Marketplace() {
           <select aria-label="Saved searches" defaultValue="" onChange={e=>applySavedSearch(e.target.value)}>
             <option value="">Saved searches</option>{savedSearches.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
           </select></>}
+        {user && <button className="marketplace-secondary" onClick={()=>{setShowSeller(!showSeller);if(!showSeller)loadSellerData();}}>My listings &amp; leads</button>}
         {isAdmin && <button className="marketplace-secondary" onClick={()=>{setShowModeration(!showModeration);if(!showModeration)loadModerationQueue();}}>Moderation queue</button>}
         {supabase && !user && <button className="marketplace-secondary" onClick={()=>{setAuthMode("in");setShowAuth(true);}}>Sign in</button>}
         {supabase && user && <button className="marketplace-secondary" onClick={()=>supabase.auth.signOut()}>Sign out</button>}
         <button className="marketplace-primary" disabled={!supabase} onClick={()=>user?setShowForm(true):setShowAuth(true)}><Plus size={16}/> List a property</button>
       </div>
     </div>
+    {showSeller && user && <section className="marketplace-seller-panel">
+      <div className="marketplace-results-head"><b>My listings and enquiries</b><button className="marketplace-secondary" onClick={loadSellerData}>Refresh</button></div>
+      {sellerLoading?<p>Loading your listings…</p>:<>
+        <h3>Your listings ({sellerListings.length})</h3>
+        {!sellerListings.length&&<p>You have not submitted any properties yet.</p>}
+        {sellerListings.map(x=><div className="marketplace-review-row" key={x.id}><div><b>{x.title}</b><small>{[x.locality,x.region,x.country_code].filter(Boolean).join(", ")} · {money(x.price_amount,x.currency_code)} · {x.status.replace("_"," ")}</small></div><div className="marketplace-review-actions">
+          {x.status==="published"&&<button disabled={busy} onClick={()=>changeListingStatus(x.id,x.purpose==="sale"?"sold":"rented")}>{x.purpose==="sale"?"Mark sold":"Mark rented"}</button>}
+          {!["sold","rented","archived","rejected"].includes(x.status)&&<button disabled={busy} onClick={()=>changeListingStatus(x.id,"archived")}>Archive</button>}
+        </div></div>)}
+        <h3>Buyer enquiries ({sellerEnquiries.length})</h3>
+        {!sellerEnquiries.length&&<p>No buyer enquiries yet.</p>}
+        {sellerEnquiries.map(x=><div className="marketplace-review-row" key={x.id}><div><b>{sellerListings.find(l=>l.id===x.listing_id)?.title||"Your listing"} · {x.status}</b><small>{x.contact_email||"Buyer contact not supplied"} · {new Date(x.created_at).toLocaleString()}</small><p>{x.message}</p></div><div className="marketplace-review-actions"><button disabled={x.status==="read"} onClick={()=>changeEnquiryStatus(x.id,"read")}>Mark read</button><button disabled={x.status==="responded"} onClick={()=>changeEnquiryStatus(x.id,"responded")}>Responded</button><button disabled={x.status==="closed"} onClick={()=>changeEnquiryStatus(x.id,"closed")}>Close</button></div></div>)}
+      </>}
+    </section>}
     {showModeration && isAdmin && <section className="marketplace-moderation">
       <div className="marketplace-results-head"><b>Administrator moderation</b><button className="marketplace-secondary" onClick={loadModerationQueue}>Refresh queue</button></div>
       <p>Review listing claims and uploaded media separately. Approving a listing does not verify ownership or legal title.</p>
