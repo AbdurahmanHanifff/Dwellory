@@ -178,6 +178,21 @@ select expect_count($rent$select count(*) from tenants
   where id = '20000000-0000-0000-0000-000000000002' and monthly_rent = 100$rent$, 1);
 
 -- Tenant move-out and active lease termination commit together.
+-- The move-out RPC rejects future dates and dates before the tenancy starts.
+select expect_error($rent$select public.set_tenant_move_out(
+  '00000000-0000-0000-0000-00000000000a',
+  '20000000-0000-0000-0000-000000000001',
+  current_date + 1
+)$rent$);
+select expect_error($rent$select public.set_tenant_move_out(
+  '00000000-0000-0000-0000-00000000000a',
+  '20000000-0000-0000-0000-000000000001',
+  '2025-12-31'
+)$rent$);
+select expect_count($rent$select count(*) from tenants
+  where id = '20000000-0000-0000-0000-000000000001'
+    and tenancy_status = 'active' and ended_on is null$rent$, 1);
+
 select public.set_tenant_move_out(
   '00000000-0000-0000-0000-00000000000a',
   '20000000-0000-0000-0000-000000000001',
