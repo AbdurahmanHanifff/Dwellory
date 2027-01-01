@@ -144,6 +144,19 @@ begin
 end;
 $;
 
+create function public.marketplace_guard_organization_verification() returns trigger
+language plpgsql set search_path = '' as $
+begin
+  if current_user <> 'service_role' and new.verification_status is distinct from old.verification_status then
+    raise exception 'Only trusted marketplace moderation can change organization verification';
+  end if;
+  return new;
+end;
+$;
+
+create trigger marketplace_organizations_trusted_fields before update on public.marketplace_organizations
+for each row execute function public.marketplace_guard_organization_verification();
+
 create trigger marketplace_listings_trusted_fields before update on public.marketplace_listings
 for each row execute function public.marketplace_guard_trusted_fields();
 
@@ -191,10 +204,32 @@ for select to anon,authenticated using (status='published');
 create policy marketplace_listings_seller_read on public.marketplace_listings
 for select to authenticated using (seller_id=(select auth.uid()));
 create policy marketplace_listings_seller_insert on public.marketplace_listings
-for insert to authenticated with check (seller_id=(select auth.uid()) and status in ('draft','pending_review'));
+for insert to authenticated with check (
+  seller_id=(select auth.uid()) and status in ('draft','pending_review')
+  and (organization_id is null or exists(
+    select 1 from public.marketplace_organizations o
+    where o.id=organization_id and (
+      o.owner_id=(select auth.uid()) or exists(
+        select 1 from public.marketplace_organization_members m
+        where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null
+      )
+    )
+  ))
+);
 create policy marketplace_listings_seller_update on public.marketplace_listings
 for update to authenticated using (seller_id=(select auth.uid()))
-with check (seller_id=(select auth.uid()) and status in ('draft','pending_review','published','archived','sold','rented'));
+with check (
+  seller_id=(select auth.uid()) and status in ('draft','pending_review','published','archived','sold','rented')
+  and (organization_id is null or exists(
+    select 1 from public.marketplace_organizations o
+    where o.id=organization_id and (
+      o.owner_id=(select auth.uid()) or exists(
+        select 1 from public.marketplace_organization_members m
+        where m.organization_id=o.id and m.user_id=(select auth.uid()) and m.accepted_at is not null
+      )
+    )
+  ))
+);
 create policy marketplace_listings_seller_delete on public.marketplace_listings
 for delete to authenticated using (seller_id=(select auth.uid()));
 
@@ -220,6 +255,18 @@ create policy marketplace_enquiries_buyer_read on public.marketplace_enquiries
 for select to authenticated using (buyer_id=(select auth.uid()));
 create policy marketplace_enquiries_seller_read on public.marketplace_enquiries
 for select to authenticated using (exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())));
+create function public.marketplace_guard_enquiry_identity() returns trigger
+language plpgsql set search_path = '' as $
+begin
+  if new.buyer_id is distinct from old.buyer_id or new.listing_id is distinct from old.listing_id then
+    raise exception 'Enquiry identity cannot be changed';
+  end if;
+  return new;
+end;
+$;
+create trigger marketplace_enquiries_identity_guard before update on public.marketplace_enquiries
+for each row execute function public.marketplace_guard_enquiry_identity();
+
 create policy marketplace_enquiries_seller_update on public.marketplace_enquiries
 for update to authenticated using (exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())))
 with check (exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())));
