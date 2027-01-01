@@ -40,13 +40,13 @@ export default function Marketplace() {
     setLoading(true); setError("");
     if (!supabase) { setItems([]); setLoading(false); return; }
     try {
-      let query = supabase.from("marketplace_listings").select("id,country_code,region,locality,address_display,purpose,property_type,title,description,price_amount,currency_code,price_period,bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at").eq("status","published").limit(60);
+      let query = supabase.from("marketplace_public_listings").select("id,country_code,region,locality,address_display,location_lat,location_lng,purpose,property_type,title,description,price_amount,currency_code,price_period,bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at,expires_at").limit(60);
       if (country) query=query.eq("country_code",country);
       if (purpose) query=query.eq("purpose",purpose);
       if (type) query=query.eq("property_type",type);
       if (currency) query=query.eq("currency_code",currency);
       if (region.trim()) query=query.ilike("region","%"+region.trim().replace(/[%_]/g,"")+"%");
-      if (term.trim()) { const safeTerm=term.trim().replace(/[^\\p{L}\\p{N}\\s-]/gu,"").slice(0,80); if(safeTerm) query=query.or("title.ilike.%"+safeTerm+"%,locality.ilike.%"+safeTerm+"%,region.ilike.%"+safeTerm+"%"); }
+      if (term.trim()) { const safeTerm=term.trim().replace(/[^\p{L}\p{N}\s-]/gu,"").slice(0,80); if(safeTerm) query=query.or("title.ilike.%"+safeTerm+"%,locality.ilike.%"+safeTerm+"%,region.ilike.%"+safeTerm+"%"); }
       if (sort==="price_asc") query=query.order("price_amount",{ascending:true});
       else if (sort==="price_desc") query=query.order("price_amount",{ascending:false});
       else query=query.order("published_at",{ascending:false});
