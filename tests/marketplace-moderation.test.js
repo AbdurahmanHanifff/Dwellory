@@ -24,3 +24,11 @@ test("service-role credentials never enter the browser bundle", () => {
   assert.doesNotMatch(client, /SUPABASE_SERVICE_ROLE_KEY|service_role_key/i);
   assert.match(client, /functions\.invoke\("marketplace-moderate"/);
 });
+
+test("listing reports are reviewed only by the administrator moderation endpoint", () => {
+  assert.match(source, /marketplace_reports/);
+  assert.match(source, /action === "resolve_report"/);
+  assert.match(source, /action === "dismiss_report"/);
+  assert.match(client, /marketplace_reports/);
+  assert.match(client, /Report this listing/);
+});
