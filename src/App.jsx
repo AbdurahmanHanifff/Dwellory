@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles, LogOut } from "lucide-react";
+import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles, LogOut, Globe2 } from "lucide-react";
 import { validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment, validateMoveOut } from "./lib/validation.js";
 import { parseBackupFile, serializeBackup } from "./lib/backup.js";
 import { localDate } from "./lib/dates.js";
@@ -9,9 +9,10 @@ import { toCsv } from "./lib/csv.js";
 import { isNative, shareFile } from "./lib/native.js";
 import Form from "./Form.jsx";
 import { Assistant, Team } from "./Account.jsx";
+import Marketplace from "./Marketplace.jsx";
 
 const cash = (n) => new Intl.NumberFormat("en-GY", { style: "currency", currency: "GYD", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(+n || 0);
-const NAV = [["Overview", LayoutDashboard], ["Properties", Building2], ["Tenants", Users], ["Leases", FileText], ["Rent & finances", Wallet], ["Maintenance", Wrench], ["Reports", BarChart3], ["Settings", Settings]];
+const NAV = [["Overview", LayoutDashboard], ["Marketplace", Globe2], ["Properties", Building2], ["Tenants", Users], ["Leases", FileText], ["Rent & finances", Wallet], ["Maintenance", Wrench], ["Reports", BarChart3], ["Settings", Settings]];
 const METHODS = [["cash", "Cash"], ["bank_transfer", "Bank transfer"], ["manual", "Recorded manually"], ["other", "Other"]];
 const PRIORITIES = [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]];
 const JOB_STATUSES = [["open", "Open"], ["scheduled", "Scheduled"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"]];
@@ -252,7 +253,7 @@ export default function App({ store, email, signOut }) {
         {nav.map(([n, I]) => (
           <button key={n} className={page === n ? "active" : ""} onClick={() => { setPage(n); setMobile(false); }}><I size={17} />{n}</button>
         ))}
-        <a className="market-link" href="/market/index.html"><Building2 size={17} />Buy or rent property</a>
+        <a className="market-link" href="/market/index.html"><Building2 size={17} />Guyana marketplace preview</a>
         <small>{cloud ? `Signed in · ${store.role || ""}` : "Local demo workspace"}</small>
       </aside>
       <main>
@@ -264,15 +265,17 @@ export default function App({ store, email, signOut }) {
         <article>
           <div className="welcome">
             <div>
-              <small>PROPERTY MANAGEMENT</small>
+              <small>{page === "Marketplace" ? "GLOBAL PROPERTY MARKETPLACE" : "PROPERTY MANAGEMENT"}</small>
               <h1>{page === "Overview" ? "Your properties, under control" : page}</h1>
-              <p>Manage properties, tenants, rent and maintenance.</p>
+              <p>{page === "Marketplace" ? "Discover and publish houses, apartments, land and commercial property across countries." : "Manage properties, tenants, rent and maintenance."}</p>
             </div>
-            {canWrite && !["Reports", "Settings", "Co-pilot"].includes(page) && <button className="primary" onClick={() => edit(addKind)}><Plus /> Add</button>}
+            {canWrite && !["Marketplace", "Reports", "Settings", "Co-pilot"].includes(page) && <button className="primary" onClick={() => edit(addKind)}><Plus /> Add</button>}
           </div>
           {store.error && <div className="notice" role="alert">Could not load your records: {store.error}</div>}
           {store.warning && <div className="notice" role="alert">{store.warning}</div>}
           {store.loading && <p>Loading your records…</p>}
+
+          {page === "Marketplace" && <Marketplace />}
 
           {page === "Overview" && <>
             <section className="stats">
