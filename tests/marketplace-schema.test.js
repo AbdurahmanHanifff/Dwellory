@@ -43,6 +43,7 @@ test("seller cannot self-publish or self-verify listings and organizations", () 
   assert.match(sql, /tg_op = 'INSERT' and new.verification_status <> 'unverified'/);
   assert.match(sql, /Only trusted marketplace moderation can change organization verification/);
   assert.match(sql, /Only trusted marketplace moderation can approve listing media/);
+  assert.match(sql, /Listing media ownership and storage identity cannot be changed/);
   assert.match(sql, /Only the invited member can accept an organization invitation/);
   assert.match(sql, /Organization membership identity cannot be changed/);
   assert.match(sql, /verification_status='unverified'/);
