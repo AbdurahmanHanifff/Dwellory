@@ -274,7 +274,7 @@ before insert or update on public.marketplace_organization_members
 for each row execute function public.marketplace_guard_member_acceptance();
 
 create policy marketplace_listings_public_read on public.marketplace_listings
-for select to anon,authenticated using (status='published');
+for select to anon,authenticated using (status='published' and (expires_at is null or expires_at > now()));
 create policy marketplace_listings_seller_read on public.marketplace_listings
 for select to authenticated using (seller_id=(select auth.uid()));
 create policy marketplace_listings_seller_insert on public.marketplace_listings
