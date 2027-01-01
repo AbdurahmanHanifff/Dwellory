@@ -436,7 +436,7 @@ grant select (id,country_code,region,locality,purpose,property_type,title,descri
   on public.marketplace_listings to anon;
 grant select (id,listing_id,object_path,media_type,alt_text,display_order,created_at,moderation_status)
   on public.marketplace_listing_media to anon;
-grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon;
+grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon,authenticated;
 grant select,insert,update,delete on public.marketplace_organizations,public.marketplace_organization_members,
   public.marketplace_listings,public.marketplace_listing_media,public.marketplace_favorites,
   public.marketplace_saved_searches,public.marketplace_enquiries,public.marketplace_reports to authenticated;
