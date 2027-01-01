@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KINDS, attach, loadAll, moveOut, removeRecord, updateRecord } from "../src/lib/cloud.js";
+import { KINDS, attach, loadAll, moveOut, removeRecord, savePayment, updateRecord } from "../src/lib/cloud.js";
 import { localDate } from "../src/lib/dates.js";
 
 function fakeDb(reply = () => ({ data: [] })) {
@@ -135,9 +135,9 @@ test("cloud edits and payment saves reject no-row mutations", async () => {
     (error) => error?.code === "PGRST116",
   );
   await assert.rejects(
-    import("../src/lib/cloud.js").then(({ savePayment }) => savePayment(db, "ws1", {
+    savePayment(db, "ws1", {
       tenant: "t1", month: "2026-01-01", due: 100, paid: 20, method: "cash",
-    })),
+    }),
     (error) => error?.code === "PGRST116",
   );
 });
