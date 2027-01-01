@@ -311,9 +311,9 @@ select expect_error($$insert into marketplace_listing_media(listing_id,seller_id
 values ('30000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-00000000000b','listings/30000000-0000-0000-0000-000000000004/viewer.jpg','image')$$);
 select expect_error($$insert into storage.objects(bucket_id,name)
 values ('dwellory-listing-media','listings/30000000-0000-0000-0000-000000000004/viewer.jpg')$$);
-select expect_count($with changed as (update storage.objects set name='listings/30000000-0000-0000-0000-000000000004/renamed.jpg'
-where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0000-000000000004/seed.jpg' returning 1) select count(*) from changed$,0);
-select expect_count($with changed as (delete from storage.objects where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0000-000000000004/seed.jpg' returning 1) select count(*) from changed$,0);
+select expect_count($$with changed as (update storage.objects set name='listings/30000000-0000-0000-0000-000000000004/renamed.jpg'
+where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0000-000000000004/seed.jpg' returning 1) select count(*) from changed$$,0);
+select expect_count($$with changed as (delete from storage.objects where bucket_id='dwellory-listing-media' and name='listings/30000000-0000-0000-0000-000000000004/seed.jpg' returning 1) select count(*) from changed$$,0);
 reset role;
 set role anon;
 select expect_count('select count(*) from marketplace_public_listings',0);
