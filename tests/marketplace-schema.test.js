@@ -19,6 +19,7 @@ test("public discovery is limited to published listings and approved media", () 
 test("seller cannot self-publish or self-verify listings and organizations", () => {
   assert.match(sql, /Only trusted marketplace moderation can publish listings/);
   assert.match(sql, /Only trusted marketplace moderation can change verification status/);
+  assert.match(sql, /tg_op = 'INSERT' and new.verification_status <> 'unverified'/);
   assert.match(sql, /Only trusted marketplace moderation can change organization verification/);
   assert.match(sql, /Only trusted marketplace moderation can approve listing media/);
   assert.match(sql, /Only the invited member can accept an organization invitation/);
