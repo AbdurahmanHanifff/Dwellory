@@ -46,4 +46,4 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Dwellory 0.1 (test build ${{ github.run_number }})" \
             --notes-file notes.txt \
-            --latest
+            --prerelease
