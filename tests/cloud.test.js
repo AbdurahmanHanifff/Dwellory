@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KINDS, attach, loadAll, moveOut, removeRecord, updateRecord } from "../src/lib/cloud.js";
+import { localDate } from "../src/lib/dates.js";
 
 function fakeDb(reply = () => ({ data: [] })) {
   const calls = [];
@@ -38,7 +39,7 @@ test("a tenant with history is ended instead of deleted", async () => {
   assert.deepEqual(db.calls[1].steps[0], ["rpc", "set_tenant_move_out", {
     p_workspace_id: "ws1",
     p_tenant_id: "t1",
-    p_move_out_date: "2027-01-01",
+    p_move_out_date: localDate(),
   }]);
 });
 
