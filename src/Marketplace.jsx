@@ -194,7 +194,8 @@ export default function Marketplace() {
     event.preventDefault();
     if (!user) { setShowAuth(true); return; }
     const title=clean(form.title), price=Number(form.price_amount);
-    const lat=form.location_lat===""?null:Number(form.location_lat), lng=form.location_lng===""?null:Number(form.location_lng);\n    const land=form.land_area===""?null:Number(form.land_area), floor=form.floor_area===""?null:Number(form.floor_area);
+    const lat=form.location_lat===""?null:Number(form.location_lat), lng=form.location_lng===""?null:Number(form.location_lng);
+    const land=form.land_area===""?null:Number(form.land_area), floor=form.floor_area===""?null:Number(form.floor_area);
     if (files.length>8 || files.some(x=>x.size>20*1024*1024 || !["image/jpeg","image/png","image/webp","video/mp4"].includes(x.type))) { setNotice("Choose up to 8 JPG, PNG, WebP or MP4 files, each no larger than 20 MB."); return; }
     if (title.length<8 || !Number.isFinite(price) || price<=0 || !/^[A-Z]{2}$/.test(form.country_code) || !/^[A-Z]{3}$/.test(form.currency_code) || (lat===null)!==(lng===null) || (lat!==null&&(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lng)||lng < -180||lng>180)) || (form.location_precision==="exact"&&lat===null) || (form.land_area!==""&&(!form.land_area_unit||!Number.isFinite(land)||land<=0)) || (form.floor_area!==""&&(!form.floor_area_unit||!Number.isFinite(floor)||floor<=0))) {
       setNotice("Check the title, ISO country and currency codes, price, area units and location coordinates."); return;
