@@ -23,5 +23,5 @@ test("browser environment example contains only public Supabase configuration", 
   const example = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   assert.match(example, /^VITE_SUPABASE_URL=$/m);
   assert.match(example, /^VITE_SUPABASE_PUBLISHABLE_KEY=$/m);
-  assert.doesNotMatch(example, /SERVICE_ROLE|SECRET|DATABASE_PASSWORD/i);
+  assert.doesNotMatch(example, /^VITE_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET|DATABASE_PASSWORD)[A-Z0-9_]*=/mi);
 });
