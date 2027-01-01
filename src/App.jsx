@@ -68,7 +68,7 @@ export default function App({ store, email, signOut }) {
     tenants: {
       fields: [["name", "Tenant name"], ["property", "Property", "select", propertyOptions], ["unit", "Unit"], ["rent", "Rent GYD", "number"], ["dueDay", "Rent due day (1 to 28)", "number"], ["start", "Rent starts", "date"], ["email", "Email", "email"], ["phone", "Phone"]],
       blank: { name: "", property: d.properties[0]?.id ?? "", unit: "", rent: "", dueDay: 1, start: today, email: "", phone: "" },
-      check: (f) => validateTenant(f, d.properties) || (!(Number.isInteger(+f.dueDay) && +f.dueDay >= 1 && +f.dueDay <= 28) ? "Due day must be from 1 to 28." : !f.start ? "Rent start date is required." : ""),
+      check: (f) => validateTenant(f, d.properties),
       clean: (f) => ({ ...f, property: realId(d.properties, f.property), rent: +f.rent, dueDay: +f.dueDay }),
     },
     leases: {
