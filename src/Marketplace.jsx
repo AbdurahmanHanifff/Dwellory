@@ -24,6 +24,8 @@ export default function Marketplace() {
   const [sort,setSort] = useState("new");
   const [user,setUser] = useState(null);
   const [saved,setSaved] = useState([]);
+  const [savedListings,setSavedListings] = useState([]);
+  const [showSaved,setShowSaved] = useState(false);
   const [selected,setSelected] = useState(null);
   const [showForm,setShowForm] = useState(false);
   const [notice,setNotice] = useState("");
@@ -86,9 +88,17 @@ export default function Marketplace() {
   const isAdmin=user?.app_metadata?.role==="admin";
 
   useEffect(()=>{
-    if (!supabase || !user) { setSaved([]); setSavedSearches([]); return; }
+    if (!supabase || !user) { setSaved([]); setSavedListings([]); setSavedSearches([]); return; }
     supabase.from("marketplace_favorites").select("listing_id").eq("user_id",user.id)
-      .then(({data})=>setSaved((data||[]).map(x=>x.listing_id))).catch(()=>setSaved([]));
+      .then(async ({data})=>{
+        const ids=(data||[]).map(x=>x.listing_id); setSaved(ids);
+        if(ids.length) {
+          const {data:listings}=await supabase.from("marketplace_public_listings")
+            .select("id,title,country_code,region,locality,purpose,property_type,price_amount,currency_code,price_period")
+            .in("id",ids);
+          setSavedListings(listings||[]);
+        } else setSavedListings([]);
+      }).catch(()=>{setSaved([]);setSavedListings([]);});
     supabase.from("marketplace_saved_searches").select("id,name,filters").eq("user_id",user.id)
       .order("created_at",{ascending:false}).limit(20)
       .then(({data})=>setSavedSearches(data||[])).catch(()=>setSavedSearches([]));
@@ -263,13 +273,18 @@ export default function Marketplace() {
           <select aria-label="Saved searches" defaultValue="" onChange={e=>applySavedSearch(e.target.value)}>
             <option value="">Saved searches</option>{savedSearches.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
           </select></>}
-        {user && <button className="marketplace-secondary" onClick={()=>{setShowSeller(!showSeller);if(!showSeller)loadSellerData();}}>My listings &amp; leads</button>}
+        {user && <button className="marketplace-secondary" onClick={()=>setShowSaved(!showSaved)}>Saved properties ({savedListings.length})</button>}
+        {user && <button className="marketplace-secondary" onClick={()=>{setShowSeller(!showSeller);if(!showSeller)loadSellerData();}}>My listings &amp; leads</button>
         {isAdmin && <button className="marketplace-secondary" onClick={()=>{setShowModeration(!showModeration);if(!showModeration)loadModerationQueue();}}>Moderation queue</button>}
         {supabase && !user && <button className="marketplace-secondary" onClick={()=>{setAuthMode("in");setShowAuth(true);}}>Sign in</button>}
         {supabase && user && <button className="marketplace-secondary" onClick={()=>supabase.auth.signOut()}>Sign out</button>}
         <button className="marketplace-primary" disabled={!supabase} onClick={()=>user?setShowForm(true):setShowAuth(true)}><Plus size={16}/> List a property</button>
       </div>
     </div>
+    {showSaved && user && <section className="marketplace-seller-panel">
+      <div className="marketplace-results-head"><b>Saved properties</b><span>{savedListings.length} saved</span></div>
+      {!savedListings.length?<p>You have not saved any properties yet. Use the heart icon on a listing to save it.</p>:savedListings.map(x=><div className="marketplace-review-row" key={x.id}><div><b>{x.title}</b><small>{[x.locality,x.region,x.country_code].filter(Boolean).join(", ")} · {money(x.price_amount,x.currency_code)}</small></div><div className="marketplace-review-actions"><button onClick={()=>toggleSaved(x.id)}>Remove</button></div></div>)}
+    </section>}
     {showSeller && user && <section className="marketplace-seller-panel">
       <div className="marketplace-results-head"><b>My listings and enquiries</b><button className="marketplace-secondary" onClick={loadSellerData}>Refresh</button></div>
       {sellerLoading?<p>Loading your listings…</p>:<>
