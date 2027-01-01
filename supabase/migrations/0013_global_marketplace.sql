@@ -130,7 +130,7 @@ end;
 $$;
 
 create function public.marketplace_guard_trusted_fields() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if current_user <> 'service_role' then
     if new.status = 'published' and old.status is distinct from new.status then
@@ -142,10 +142,10 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create function public.marketplace_guard_organization_verification() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if current_user <> 'service_role' then
     if tg_op = 'INSERT' and new.verification_status <> 'unverified' then
@@ -157,7 +157,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger marketplace_organizations_trusted_fields before insert or update on public.marketplace_organizations
 for each row execute function public.marketplace_guard_organization_verification();
@@ -166,14 +166,14 @@ create trigger marketplace_listings_trusted_fields before update on public.marke
 for each row execute function public.marketplace_guard_trusted_fields();
 
 create function public.marketplace_guard_media_moderation() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if current_user <> 'service_role' and new.moderation_status is distinct from old.moderation_status then
     raise exception 'Only trusted marketplace moderation can approve listing media';
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger marketplace_media_trusted_fields before update on public.marketplace_listing_media
 for each row execute function public.marketplace_guard_media_moderation();
@@ -207,7 +207,7 @@ create policy marketplace_org_members_self_accept on public.marketplace_organiza
 for update to authenticated using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
 
 create function public.marketplace_guard_member_acceptance() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if current_user <> 'service_role' then
     if tg_op = 'INSERT' and new.accepted_at is not null then
@@ -224,7 +224,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger marketplace_org_member_acceptance_guard
 before insert or update on public.marketplace_organization_members
 for each row execute function public.marketplace_guard_member_acceptance();
@@ -286,14 +286,14 @@ for select to authenticated using (buyer_id=(select auth.uid()));
 create policy marketplace_enquiries_seller_read on public.marketplace_enquiries
 for select to authenticated using (exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())));
 create function public.marketplace_guard_enquiry_identity() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if new.buyer_id is distinct from old.buyer_id or new.listing_id is distinct from old.listing_id then
     raise exception 'Enquiry identity and buyer message cannot be changed';
   end if;
   return new;
 end;
-$;
+$$;
 create trigger marketplace_enquiries_identity_guard before update on public.marketplace_enquiries
 for each row execute function public.marketplace_guard_enquiry_identity();
 
