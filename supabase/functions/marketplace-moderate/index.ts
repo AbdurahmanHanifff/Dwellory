@@ -3,9 +3,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const appOrigin = Deno.env.get("APP_ORIGIN")?.trim();
 const extraOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
   .split(",").map((value) => value.trim()).filter(Boolean);
-const allowedOrigins = new Set([appOrigin, "https://localhost", ...extraOrigins].filter(Boolean));
+const allowedOrigins = new Set([appOrigin, ...extraOrigins].filter(Boolean));
 const corsHeaders = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : appOrigin ?? "null",
+  "Access-Control-Allow-Origin": allowedOrigins.size === 0 ? "*" : (origin && allowedOrigins.has(origin) ? origin : "null"),
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
     status, headers: { ...cors, "Content-Type": "application/json" },
   });
-  if (origin && !allowedOrigins.has(origin)) return new Response("Forbidden", { status: 403, headers: { Vary: "Origin" } });
+  if (origin && allowedOrigins.size > 0 && !allowedOrigins.has(origin)) return new Response("Forbidden", { status: 403, headers: { Vary: "Origin" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   if (!req.headers.get("content-type")?.toLowerCase().includes("application/json")) return reply({ error: "JSON is required." }, 415);
