@@ -83,7 +83,7 @@ export function reminders(data, today = localDate()) {
     out.push({ key: `lease-${l.id}`, kind: l.end < today ? "Lease expired" : "Lease ending", text: `${name} on ${l.end}` });
   }
   for (const m of data.maintenance) {
-    if (m.status !== "completed" && m.dueDate && m.dueDate <= today) out.push({ key: `job-${m.id}`, kind: "Maintenance due", text: m.title });
+    if (m.status !== "completed" && m.status !== "cancelled" && m.dueDate && m.dueDate <= today) out.push({ key: `job-${m.id}`, kind: "Maintenance due", text: m.title });
   }
   return out;
 }
@@ -108,7 +108,7 @@ export function calendar(data, today = localDate(), now = new Date()) {
     if (l.status === "active" && l.end && l.end >= today) lines.push(...event(`lease-${l.id}`, l.end, `Lease ends: ${data.tenants.find((t) => t.id === l.tenant)?.name || "Tenant"}`));
   }
   for (const m of data.maintenance) {
-    if (m.status !== "completed" && m.dueDate && m.dueDate >= today) lines.push(...event(`job-${m.id}`, m.dueDate, `Maintenance: ${m.title}`));
+    if (m.status !== "completed" && m.status !== "cancelled" && m.dueDate && m.dueDate >= today) lines.push(...event(`job-${m.id}`, m.dueDate, `Maintenance: ${m.title}`));
   }
   return [...lines, "END:VCALENDAR", ""].join("\r\n");
 }
