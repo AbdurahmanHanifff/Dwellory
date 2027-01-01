@@ -164,6 +164,13 @@ export default function Marketplace() {
       ? await supabase.from("marketplace_favorites").delete().eq("user_id",user.id).eq("listing_id",id)
       : await supabase.from("marketplace_favorites").insert({user_id:user.id,listing_id:id});
     if (result.error) { setSaved(old=>exists?[...old,id]:old.filter(x=>x!==id)); setNotice(result.error.message); }
+    else if (exists) setSavedListings(old=>old.filter(x=>x.id!==id));
+    else {
+      const {data:item}=await supabase.from("marketplace_public_listings")
+        .select("id,title,country_code,region,locality,purpose,property_type,price_amount,currency_code,price_period")
+        .eq("id",id).maybeSingle();
+      if(item) setSavedListings(old=>[item,...old.filter(x=>x.id!==id)]);
+    }
   };
 
   const saveSearch = async () => {
