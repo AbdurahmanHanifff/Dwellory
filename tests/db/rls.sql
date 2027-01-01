@@ -81,6 +81,13 @@ select expect_count('select count(*) from (select public.claim_assistant_request
 select expect_error($$insert into expenses (owner_id, description, amount) values ('00000000-0000-0000-0000-00000000000a', 'x', 1)$$);
 update properties set name = 'viewer edit';
 select expect_count($$select count(*) from properties where name = 'A house'$$, 1);
+-- A viewer cannot call the tenant rent update RPC to bypass role permissions.
+select expect_error($rent$select public.update_tenant_with_rent_history(
+  '00000000-0000-0000-0000-00000000000a',
+  '20000000-0000-0000-0000-000000000001',
+  '10000000-0000-0000-0000-000000000001',
+  '1', 'A tenant', 999, 1, current_date, null, null
+)$rent$);
 -- A viewer cannot promote themselves.
 update team_members set role = 'manager';
 select expect_count($$select count(*) from team_members where role = 'viewer'$$, 1);
