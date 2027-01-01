@@ -212,6 +212,9 @@ export default function App({ store, email, signOut }) {
     const file = input.files?.[0];
     if (!file) return;
     try {
+      // Backups contain JSON records, not attachments. Bound import size before
+      // reading/parsing so an accidental huge file cannot exhaust WebView memory.
+      if (file.size > 5 * 1024 * 1024) throw Error("Backup files must be 5 MB or smaller.");
       const x = JSON.parse(await file.text());
       if (!isValidBackup(x)) throw Error("Backup format is invalid");
       if (!confirm("Replace all current local records with this backup?")) return;
