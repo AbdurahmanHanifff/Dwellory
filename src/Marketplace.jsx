@@ -18,7 +18,9 @@ export default function Marketplace() {
   const [country,setCountry] = useState("");
   const [purpose,setPurpose] = useState("sale");
   const [type,setType] = useState("");
-  const [currency,setCurrency] = useState("");\n  const [region,setRegion] = useState("");\n  const [savedSearches,setSavedSearches] = useState([]);
+  const [currency,setCurrency] = useState("");
+  const [region,setRegion] = useState("");
+  const [savedSearches,setSavedSearches] = useState([]);
   const [sort,setSort] = useState("new");
   const [user,setUser] = useState(null);
   const [saved,setSaved] = useState([]);
@@ -38,7 +40,8 @@ export default function Marketplace() {
       if (purpose) query=query.eq("purpose",purpose);
       if (type) query=query.eq("property_type",type);
       if (currency) query=query.eq("currency_code",currency);
-      if (region.trim()) query=query.ilike("region","%"+region.trim().replace(/[%_]/g,"")+"%");\n      if (term.trim()) { const safeTerm=term.trim().replace(/[^\\p{L}\\p{N}\\s-]/gu,"").slice(0,80); if(safeTerm) query=query.or("title.ilike.%"+safeTerm+"%,locality.ilike.%"+safeTerm+"%,region.ilike.%"+safeTerm+"%"); }
+      if (region.trim()) query=query.ilike("region","%"+region.trim().replace(/[%_]/g,"")+"%");
+      if (term.trim()) { const safeTerm=term.trim().replace(/[^\\p{L}\\p{N}\\s-]/gu,"").slice(0,80); if(safeTerm) query=query.or("title.ilike.%"+safeTerm+"%,locality.ilike.%"+safeTerm+"%,region.ilike.%"+safeTerm+"%"); }
       if (sort==="price_asc") query=query.order("price_amount",{ascending:true});
       else if (sort==="price_desc") query=query.order("price_amount",{ascending:false});
       else query=query.order("published_at",{ascending:false});
@@ -46,10 +49,15 @@ export default function Marketplace() {
       if (e) throw e;
       const rows=data||[];
       if (rows.length) {
-        const {data:media,error:mediaError}=await supabase.from("marketplace_listing_media").select("listing_id,object_path,media_type,sort_order").in("listing_id",rows.map(x=>x.id)).eq("moderation_status","approved").order("sort_order",{ascending:true});
+        const {data:media,error:mediaError}=await supabase.from("marketplace_listing_media").select("listing_id,object_path,media_type,display_order").in("listing_id",rows.map(x=>x.id)).eq("moderation_status","approved").order("display_order",{ascending:true});
         if (mediaError) throw mediaError;
         const covers={};
-        (media||[]).forEach(m=>{if(m.media_type==="image"&&!covers[m.listing_id])covers[m.listing_id]=supabase.storage.from("dwellory-listing-media").getPublicUrl(m.object_path).data.publicUrl;});
+        await Promise.all((media||[]).filter(m=>m.media_type==="image").map(async m=>{
+          if(covers[m.listing_id]) return;
+          const {data:signed,error:signError}=await supabase.storage.from("dwellory-listing-media").createSignedUrl(m.object_path,3600);
+          if(signError) throw signError;
+          if(signed?.signedUrl) covers[m.listing_id]=signed.signedUrl;
+        }));
         setItems(rows.map(x=>({...x,cover:covers[x.id]||""})));
       } else setItems([]);
     } catch(e) { setError(e.message||"Could not load listings."); }
@@ -144,7 +152,8 @@ export default function Marketplace() {
         <select aria-label="Buy or rent" value={purpose} onChange={e=>setPurpose(e.target.value)}><option value="sale">Buy</option><option value="rent">Rent</option><option value="lease">Lease</option><option value="short_stay">Short stay</option></select>
         <select aria-label="Property type" value={type} onChange={e=>setType(e.target.value)}><option value="">All property types</option>{TYPES.map(v=><option key={v} value={v}>{v.replace("_"," ").replace(/^./,s=>s.toUpperCase())}</option>)}</select>
         <input aria-label="Currency code" maxLength="3" placeholder="Currency (e.g. USD)" value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase().replace(/[^A-Z]/g,""))}/>
-        <input aria-label="Region or state" maxLength="120" placeholder="Region / state" value={region} onChange={e=>setRegion(e.target.value)}/>\n        <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
+        <input aria-label="Region or state" maxLength="120" placeholder="Region / state" value={region} onChange={e=>setRegion(e.target.value)}/>
+        <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
       </div>
       <button className="marketplace-primary" disabled={!supabase} onClick={()=>setShowForm(true)}><Plus size={16}/> List a property</button>
     </div>
