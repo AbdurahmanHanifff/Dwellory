@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as cloud from "./cloud.js";
 import { missingMonths, normalize } from "./ledger.js";
 import { seed } from "./seed.js";
+import { removeLocalRecord } from "./localRecords.js";
 
 const KEY = "dwellory-local";
 
@@ -35,14 +36,7 @@ export function useLocalStore() {
       const leases = kind === "tenants" ? v.leases.map((l) => (l.tenant === record.id ? { ...l, property: record.property } : l)) : v.leases;
       return { ...v, leases, payments, [kind]: (kind === "payments" ? payments : v[kind]).map((x) => (x.id === record.id ? record : x)) };
     }),
-    remove: async (kind, record) => setData((v) => {
-      const next = { ...v, [kind]: v[kind].filter((x) => x.id !== record.id) };
-      if (kind === "tenants") {
-        next.leases = v.leases.filter((l) => l.tenant !== record.id);
-        next.payments = v.payments.filter((p) => p.tenant !== record.id);
-      }
-      return next;
-    }),
+    remove: async (kind, record) => setData((v) => removeLocalRecord(v, kind, record)),
     moveOut: async (tenant, date) => setData((v) => ({
       ...v,
       tenants: v.tenants.map((t) => (t.id === tenant.id ? { ...t, ended: date } : t)),
