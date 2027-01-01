@@ -41,7 +41,6 @@ jobs:
             echo "Android test build. Download Dwellory.apk under Assets and open it on your phone."
             echo
             echo "Not a Play Store release. Do not store real tenant data yet."
-            echo "Known issue: moving a tenant out needs a database update that has not been applied yet."
           } > notes.txt
           gh release create "v0.1-test.${{ github.run_number }}" Dwellory.apk \
             --target "${{ github.sha }}" \
