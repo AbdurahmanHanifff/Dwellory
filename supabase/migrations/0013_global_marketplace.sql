@@ -122,18 +122,14 @@ create index marketplace_enquiries_seller_lookup_idx on public.marketplace_enqui
 create index marketplace_saved_searches_user_idx on public.marketplace_saved_searches(user_id,created_at desc);
 
 -- Safe public projection: never expose seller UUIDs or private/exact coordinates through public search.
-create view public.marketplace_public_listings with (security_barrier=true) as
-select id,country_code,region,locality,
-  case when location_precision='exact' then address_display else '' end as address_display,
-  case when location_precision='exact' then location_lat else null end as location_lat,
-  case when location_precision='exact' then location_lng else null end as location_lng,
-  purpose,property_type,title,description,price_amount,currency_code,price_period,
+create view public.marketplace_public_listings with (security_barrier=true,security_invoker=true) as
+select id,country_code,region,locality,purpose,property_type,title,description,price_amount,currency_code,price_period,
   bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,
   verification_status,published_at,expires_at
 from public.marketplace_listings
 where status='published' and (expires_at is null or expires_at > now());
 
-create view public.marketplace_public_listing_media with (security_barrier=true) as
+create view public.marketplace_public_listing_media with (security_barrier=true,security_invoker=true) as
 select m.id,m.listing_id,m.object_path,m.media_type,m.alt_text,m.display_order,m.created_at
 from public.marketplace_listing_media m
 join public.marketplace_listings l on l.id=m.listing_id
@@ -435,6 +431,11 @@ revoke all on public.marketplace_organizations,public.marketplace_organization_m
   public.marketplace_saved_searches,public.marketplace_enquiries,public.marketplace_reports from anon;
 revoke all on public.marketplace_listings from anon;
 revoke all on public.marketplace_listing_media from anon;
+grant select (id,country_code,region,locality,purpose,property_type,title,description,price_amount,currency_code,price_period,
+  bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at,expires_at,status)
+  on public.marketplace_listings to anon;
+grant select (id,listing_id,object_path,media_type,alt_text,display_order,created_at,moderation_status)
+  on public.marketplace_listing_media to anon;
 grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon;
 grant select,insert,update,delete on public.marketplace_organizations,public.marketplace_organization_members,
   public.marketplace_listings,public.marketplace_listing_media,public.marketplace_favorites,
