@@ -46,3 +46,23 @@ test("lease and move-out dates must be real calendar dates", () => {
   assert.match(validateMoveOut("2026-04-31", "2026-01-01", "2026-12-31"), /valid date/i);
   assert.equal(validateMoveOut("2026-04-30", "2026-01-01", "2026-12-31"), "");
 });
+
+
+test("form validators enforce database numeric and text limits", () => {
+  assert.match(validateProperty({ name: "x".repeat(121), units: 1, occupied: 0, value: 0 }), /120/);
+  assert.match(validateProperty({ name: "House", units: 2147483648, occupied: 0, value: 0 }), /supported limit/i);
+  assert.match(validateProperty({ name: "House", units: 1, occupied: 0, value: 1_000_000_000_000 }), /supported range/i);
+
+  assert.match(validateTenant({ name: "x".repeat(161), unit: "1", rent: 10, property: 7 }, properties), /160/);
+  assert.match(validateTenant({ name: "A", unit: "x".repeat(41), rent: 10, property: 7 }, properties), /40/);
+  assert.match(validateTenant({ name: "A", unit: "1", rent: 10_000_000_000, property: 7 }, properties), /supported range/i);
+
+  assert.match(validateMaintenance({ title: "x".repeat(181), property: 7 }, properties), /180/);
+  assert.match(validateMaintenance({ title: "Leak", property: 7, cost: 10_000_000_000 }, properties), /supported range/i);
+
+  assert.match(validateExpense({ title: "x".repeat(241), amount: 10, date: "2026-01-01" }), /240/);
+  assert.match(validateExpense({ title: "Repair", amount: 10_000_000_000, date: "2026-01-01" }), /supported range/i);
+  assert.match(validateLease({ tenant: 4, start: "2026-01-01", deposit: 10_000_000_000, notes: "" }, tenants), /supported range/i);
+  assert.match(validateLease({ tenant: 4, start: "2026-01-01", deposit: 0, notes: "x".repeat(4001) }, tenants), /notes/i);
+  assert.match(validatePayment(10_000_000_000, 10_000_000_000, 0), /supported range/i);
+});
