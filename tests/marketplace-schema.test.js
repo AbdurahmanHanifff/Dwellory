@@ -31,7 +31,8 @@ test("public media projection omits seller identifiers and excludes unapproved o
   const end = sql.indexOf(";", start);
   const view = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
   assert.ok(view, "public media projection must exist");
-  assert.doesNotMatch(view, /seller_id|moderation_status/);
+  const projection = view.slice(0, view.indexOf("from public.marketplace_listing_media"));
+  assert.doesNotMatch(projection, /seller_id|moderation_status/);
   assert.match(view, /m.moderation_status='approved'/);
   assert.match(view, /l.status='published'/);
   assert.ok(sql.includes("grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon"));
