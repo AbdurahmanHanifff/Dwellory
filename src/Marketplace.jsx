@@ -133,7 +133,7 @@ export default function Marketplace() {
       try {
         for (let i=0;i<files.length;i++) {
           const file=files[i], ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"jpg";
-          const path=user.id+"/"+created.id+"/"+crypto.randomUUID()+"."+ext;
+          const path="listings/"+created.id+"/"+crypto.randomUUID()+"."+ext;
           const {error:uploadError}=await bucket.upload(path,file,{contentType:file.type,upsert:false});
           if(uploadError) throw uploadError;
           uploaded.push(path);
