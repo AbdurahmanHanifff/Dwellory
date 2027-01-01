@@ -57,7 +57,7 @@ update properties set name = 'taken';
 delete from expenses;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
-select expect_count($$select count(*) from properties where name = 'A house'$$$, 1);
+select expect_count($$select count(*) from properties where name = 'A house'$$, 1);
 select expect_count('select count(*) from expenses', 1);
 
 reset role;
@@ -80,10 +80,10 @@ select expect_count('select count(*) from storage.objects', 1);
 select expect_count('select count(*) from (select public.claim_assistant_request(''00000000-0000-0000-0000-00000000000a'') as ok) q where ok', 1);
 select expect_error($$insert into expenses (owner_id, description, amount) values ('00000000-0000-0000-0000-00000000000a', 'x', 1)$$);
 update properties set name = 'viewer edit';
-select expect_count($$select count(*) from properties where name = 'A house'$$$, 1);
+select expect_count($$select count(*) from properties where name = 'A house'$$, 1);
 -- A viewer cannot promote themselves.
 update team_members set role = 'manager';
-select expect_count($$select count(*) from team_members where role = 'viewer'$$$, 1);
+select expect_count($$select count(*) from team_members where role = 'viewer'$$, 1);
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 update team_members set role = 'manager';
