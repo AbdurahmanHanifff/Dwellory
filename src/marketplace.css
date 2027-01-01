@@ -11,3 +11,20 @@
 .public-marketplace-page>header .public-marketplace-brand{font:800 21px Manrope,sans-serif;margin-right:auto;color:#1d4b34}
 .public-marketplace-page>main{max-width:1280px;margin:26px auto}
 .public-marketplace-page>footer{max-width:1280px;margin:28px auto 0;padding:16px 0;border-top:1px solid #dfe7dc;color:#849187;font-size:10px;line-height:1.6}
+
+.marketplace-moderation{background:#fff;border:1px solid #dfe8de;border-radius:11px;padding:16px;margin:18px 0;color:#33483a}
+.marketplace-moderation>p{font-size:11px;color:#7a897f;line-height:1.6}
+.marketplace-moderation h3{font:700 13px Manrope,sans-serif;margin:18px 0 9px}
+.marketplace-review-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-top:1px solid #edf1ec;padding:12px 0}
+.marketplace-review-row>div:first-child{min-width:0}
+.marketplace-review-row b,.marketplace-review-row small{display:block}
+.marketplace-review-row small{font-size:10px;color:#829087;margin-top:4px}
+.marketplace-review-row p{font-size:10px;color:#64766a;line-height:1.5;max-width:700px}
+.marketplace-review-actions{display:flex;gap:6px;flex-wrap:wrap}
+.marketplace-review-actions button{background:#eaf2e8;color:#2e6540;border-radius:6px;padding:7px 9px;font-size:10px;font-weight:700}
+.marketplace-review-actions button:last-child{background:#f7e9e7;color:#8c4d45}
+.marketplace-review-media{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.marketplace-review-media>div{border:1px solid #e5ece3;border-radius:8px;padding:8px;min-width:0}
+.marketplace-review-media img{width:100%;height:115px;object-fit:cover;border-radius:6px}
+.marketplace-review-media small{display:block;overflow-wrap:anywhere;font-size:9px;color:#7d8c81;margin:7px 0}
+@media(max-width:760px){.marketplace-review-row{flex-direction:column}.marketplace-review-actions{width:100%}.marketplace-review-actions button{flex:1}}
