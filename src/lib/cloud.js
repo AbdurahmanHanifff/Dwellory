@@ -88,8 +88,12 @@ export async function updateRecord(db, ws, kind, record, data) {
 }
 
 export async function moveOut(db, ws, tenant, date) {
-  check(await db.from("tenants").update({ tenancy_status: date ? "ended" : "active", ended_on: date || null }).eq("id", tenant.id).eq("owner_id", ws));
-  if (date) check(await db.from("leases").update({ status: "terminated" }).eq("tenant_id", tenant.id).eq("owner_id", ws).eq("status", "active"));
+  // One Postgres function keeps tenant status and lease termination atomic.
+  check(await db.rpc("set_tenant_move_out", {
+    p_workspace_id: ws,
+    p_tenant_id: tenant.id,
+    p_move_out_date: date || null,
+  }));
 }
 
 export async function savePayment(db, ws, payment) {
@@ -102,8 +106,11 @@ export async function removeRecord(db, ws, kind, record) {
   if (error) {
     // A tenant with history is ended rather than deleted, so the ledger is kept.
     if (kind !== "tenants" || error.code !== "23503") throw error;
-    check(await db.from(table).update({ tenancy_status: "ended", ended_on: localDate() }).eq("id", record.id).eq("owner_id", ws));
-    check(await db.from("leases").update({ status: "terminated" }).eq("tenant_id", record.id).eq("owner_id", ws).eq("status", "active"));
+    check(await db.rpc("set_tenant_move_out", {
+      p_workspace_id: ws,
+      p_tenant_id: record.id,
+      p_move_out_date: localDate(),
+    }));
     return;
   }
   if (record.document) await db.storage.from(BUCKET).remove([record.document]);
