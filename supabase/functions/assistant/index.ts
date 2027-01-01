@@ -4,9 +4,10 @@
 // Only totals are sent to the model: no names, contacts, addresses or notes.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const appOrigin = Deno.env.get("APP_ORIGIN");
 const cors = {
-  // Fail closed: configure the exact frontend origin before enabling this paid endpoint.
-  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "null",
+  // Only the configured frontend origin may read browser responses.
+  "Access-Control-Allow-Origin": appOrigin ?? "null",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -14,13 +15,17 @@ const cors = {
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 Deno.serve(async (req) => {
+  const requestOrigin = req.headers.get("origin");
+  if (requestOrigin && requestOrigin !== appOrigin) {
+    return new Response("Forbidden", { status: 403, headers: { Vary: "Origin" } });
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   if (!req.headers.get("content-type")?.toLowerCase().includes("application/json")) return reply({ error: "JSON is required." }, 415);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   const model = Deno.env.get("ASSISTANT_MODEL");
   const allowed = (Deno.env.get("ASSISTANT_EMAILS") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
-  if (!key || !model || !allowed.length) return reply({ error: "The assistant is not fully configured yet." }, 503);
+  if (!appOrigin || !key || !model || !allowed.length) return reply({ error: "The assistant is not fully configured yet." }, 503);
 
   // The caller's own session, so row-level security applies to every read.
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -81,9 +86,16 @@ Deno.serve(async (req) => {
       urgentMaintenance: jobs.filter((j) => j.priority === "urgent" && j.status !== "completed").length,
       expensesAllTimeByCategory: byCategory,
     };
+
+    // Atomic server-side quota: at most 20 paid model calls per account per UTC day.
+    const { data: claimed, error: quotaError } = await db.rpc("claim_assistant_request", { workspace });
+    if (quotaError) return reply({ error: "Could not verify the assistant usage limit." }, 503);
+    if (claimed !== true) return reply({ error: "You have reached the daily assistant limit or no longer have workspace access." }, 429);
+
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
         model,
         max_tokens: 700,
