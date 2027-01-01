@@ -84,7 +84,7 @@ export async function updateRecord(db, ws, kind, record, data) {
       if (rows.length) check(await db.from("rent_payments").upsert(rows, { onConflict: "tenant_id,period_month", ignoreDuplicates: true }));
     }
   }
-  check(await db.from(table).update(to(record)).eq("id", record.id).eq("owner_id", ws));
+  check(await db.from(table).update(to(record)).eq("id", record.id).eq("owner_id", ws).select("id").single());
 }
 
 export async function moveOut(db, ws, tenant, date) {
@@ -97,12 +97,12 @@ export async function moveOut(db, ws, tenant, date) {
 }
 
 export async function savePayment(db, ws, payment) {
-  check(await db.from("rent_payments").upsert({ ...KINDS.payments.to(payment), owner_id: ws }, { onConflict: "tenant_id,period_month" }));
+  check(await db.from("rent_payments").upsert({ ...KINDS.payments.to(payment), owner_id: ws }, { onConflict: "tenant_id,period_month" }).select("id").single());
 }
 
 export async function removeRecord(db, ws, kind, record) {
   const { table } = KINDS[kind];
-  const { error } = await db.from(table).delete().eq("id", record.id).eq("owner_id", ws);
+  const { error } = await db.from(table).delete().eq("id", record.id).eq("owner_id", ws).select("id").single();
   if (error) {
     // A tenant with history is ended rather than deleted, so the ledger is kept.
     if (kind !== "tenants" || error.code !== "23503") throw error;
