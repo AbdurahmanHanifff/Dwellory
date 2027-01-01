@@ -5,8 +5,9 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 ## Included
 - Supabase Auth user identities; all data tables require an authenticated owner.
 - PostgreSQL tables for properties, tenants, leases, rent payments, maintenance requests and expenses.
-- RLS policies on every table, with owner-only CRUD.
-- Tenant move-out updates and active lease termination run in one database transaction.
+- Row-level security on every tenant-scoped table; owners manage their portfolios, invited confirmed viewers are read-only, and managers can write within the invited portfolio.
+- Tenant move-out updates and active lease termination run in one database transaction; the database rejects future and pre-tenancy move-out dates.
+- Rent changes snapshot missing historical months at the prior rent inside the same transaction; a database trigger also protects direct table updates.
 - Composite foreign keys tie related records to the same owner, preventing cross-account references.
 - Database checks for valid amounts, statuses, dates and lengths; indexes for common owner/date/status queries.
 - Automatic updated_at timestamps.
@@ -15,7 +16,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 
 ## Setup
 1. Create a Supabase project in your own account. Choose region based on users, privacy requirements and latency; review current Supabase pricing and data-processing terms before choosing a paid tier.
-2. In SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql`, then `0002_app_fields.sql`, `0003_rent_dates_and_team.sql`, `0004_restrict_functions.sql`, `0005_tenant_moves_and_indexes.sql`, `0006_move_out.sql`, `0007_assistant_usage_limits.sql` and `0008_atomic_tenant_move_out.sql`, on a new database.
+2. In SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql`, then `0002_app_fields.sql`, `0003_rent_dates_and_team.sql`, `0004_restrict_functions.sql`, `0005_tenant_moves_and_indexes.sql`, `0006_move_out.sql`, `0007_assistant_usage_limits.sql`, `0008_atomic_tenant_move_out.sql`, `0009_atomic_tenant_rent_update.sql` and `0010_validate_move_out_dates.sql`, in filename order, on a new database.
 3. Keep **Confirm email** switched on: staff access is granted by email address, so without it anyone could sign up as an invited person. Also configure password reset, rate limits, and allowed redirect URLs in Supabase Auth. Keep signup enabled only if desired for your product; never rely on hidden UI controls as authorization.
 4. In frontend environment variables, use only the project URL and **publishable/anon client key**. Never expose service-role keys, database passwords, SMTP credentials, or payment secrets in Vite variables.
 5. Copy `.env.example` to `.env.local`, fill in both values and restart the app. Set the Auth site URL to where the app is served so email links return to it.
@@ -29,7 +30,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 - Add migrations rollback/recovery strategy, encrypted backups, monitoring and alerting.
 - Choose a deployment target and configure HTTPS, CSP, security headers, secrets, rate limits and a supported Node/browser matrix.
 - Lease e-signature, reminders, payment processing and AI are intentionally not wired: each requires provider selection, legal/privacy review, secure credentials, and explicit configuration.
-- The SQL has been run on PostgreSQL 16 with stand-ins for Supabase's auth and storage schemas, not on a live Supabase project.
+- The SQL has been run on PostgreSQL 16 with stand-ins for Supabase's auth and storage schemas, not on a live Supabase project. Migrations `0009` and `0010` must also be applied to an existing project before using the corresponding rent-change and move-out flows.
 - The optional AI assistant is restricted to allowlisted confirmed accounts, exact `APP_ORIGIN`, workspaces the caller can access, and 20 paid requests per user per UTC day. The daily quota is enforced atomically in Postgres; keep the API key spending cap enabled as a second guard.
 
 ## Optional AI co-pilot
