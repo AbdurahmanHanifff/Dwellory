@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as cloud from "./cloud.js";
 import { missingMonths, normalize } from "./ledger.js";
 import { seed } from "./seed.js";
+import { periodMonth } from "./dates.js";
 import { removeLocalRecord } from "./localRecords.js";
 
 const KEY = "dwellory-local";
@@ -127,7 +128,7 @@ export function useCloudStore(db, user) {
       }
     },
     ask: async (question) => {
-      const { data: reply, error: failed } = await db.functions.invoke("assistant", { body: { question, workspace: ws } });
+      const { data: reply, error: failed } = await db.functions.invoke("assistant", { body: { question, workspace: ws, month: periodMonth() } });
       if (failed) throw new Error((await failed.context?.json?.().catch(() => null))?.error || "The assistant is not set up yet.");
       return reply.answer;
     },
