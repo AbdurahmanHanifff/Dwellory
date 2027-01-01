@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { localDate, periodMonth } from "../src/lib/dates.js";
-import { calendar, missingMonths, monthsBetween, normalize, reminders, rentState } from "../src/lib/ledger.js";
+import { calendar, missingMonths, monthsBetween, normalize, reminders, rentState, shouldSnapshotHistoricalRent } from "../src/lib/ledger.js";
 import { receiptHtml } from "../src/lib/receipt.js";
 import { validatePayment } from "../src/lib/validation.js";
 
@@ -110,4 +110,13 @@ test("calendar export escapes lone carriage returns and sanitizes event IDs", ()
   assert.equal(lines.filter((line) => line === "END:VEVENT").length, 1);
   assert.ok(lines.some((line) => line === "UID:rent-tenant__BEGIN_VEVENT@dwellory"));
   assert.ok(lines.some((line) => line.includes("Tenant" + "\\" + "nBEGIN:VEVENT")));
+});
+
+
+test("historical rent is snapshotted when either rent or rent-start date changes", () => {
+  const before = { ...tenant, rent: 100, start: "2026-01-01" };
+  assert.equal(shouldSnapshotHistoricalRent(before, { ...before, rent: 150 }), true);
+  assert.equal(shouldSnapshotHistoricalRent(before, { ...before, start: "2026-02-01" }), true);
+  assert.equal(shouldSnapshotHistoricalRent(before, { ...before, name: "Updated name" }), false);
+  assert.equal(shouldSnapshotHistoricalRent(undefined, { ...before, rent: 150 }), false);
 });
