@@ -17,3 +17,7 @@ $$;
 grant usage on schema public, auth, storage to anon, authenticated;
 grant select, insert, update, delete on storage.objects to authenticated;
 grant usage on sequence storage.objects_id_seq to authenticated;
+
+grant usage on schema storage to service_role;
+grant all on storage.objects, storage.buckets to service_role;
+grant usage, select on sequence storage.objects_id_seq to service_role;
