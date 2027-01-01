@@ -39,7 +39,7 @@ const SHAPES = {
   maintenance: (m) => text(m.title) && !!m.title.trim() && m.title.length <= 180
     && optionalText(m.unit, 40) && optionalText(m.notes, 5000)
     && oneOf(m.priority, ["low", "normal", "high", "urgent"])
-    && oneOf(m.status, ["open", "scheduled", "in_progress", "completed", "cancelled"])
+    && oneOf(m.status, ["open", "scheduled", "in_progress", "completed", "cancelled", "Open", "Urgent", "Completed"])
     && (m.cost === undefined || (number(m.cost) && m.cost >= 0 && m.cost <= MAX_NUMERIC_12_2))
     && (!m.dueDate || date(m.dueDate))
     && optionalText(m.completedAt, 40),
