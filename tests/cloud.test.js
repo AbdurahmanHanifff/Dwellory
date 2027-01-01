@@ -98,7 +98,7 @@ test("attachments reject content that does not match the declared MIME type", as
     /contents do not match/i,
   );
   await assert.rejects(
-    attach(db, "ws1", "leases", { id: "lease-2" }, fakeFile("application/pdf", [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])),
+    attach(db, "ws1", "leases", { id: "lease-2" }, { type: "application/pdf", size: 100 }),
     /could not be verified/i,
   );
 });
