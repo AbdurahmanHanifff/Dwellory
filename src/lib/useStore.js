@@ -32,7 +32,7 @@ export function useLocalStore() {
       let payments = v.payments;
       if (kind === "tenants") {
         const before = v.tenants.find((t) => t.id === record.id);
-        if (before.rent !== record.rent) payments = [...payments, ...missingMonths(before, payments).map((month) => ({ id: newId(), tenant: before.id, month, due: before.rent, paid: 0, method: "manual", reference: "", paidOn: "" }))];
+        if (before && before.rent !== record.rent) payments = [...payments, ...missingMonths(before, payments).map((month) => ({ id: newId(), tenant: before.id, month, due: before.rent, paid: 0, method: "manual", reference: "", paidOn: "" }))];
       }
       const leases = kind === "tenants" ? v.leases.map((l) => (l.tenant === record.id ? { ...l, property: record.property } : l)) : v.leases;
       return { ...v, leases, payments, [kind]: (kind === "payments" ? payments : v[kind]).map((x) => (x.id === record.id ? record : x)) };
