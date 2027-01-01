@@ -214,6 +214,9 @@ begin
       raise exception 'Organization invitations must be accepted by the invited member';
     end if;
     if tg_op = 'UPDATE' then
+      if new.organization_id is distinct from old.organization_id or new.user_id is distinct from old.user_id or new.invited_by is distinct from old.invited_by then
+        raise exception 'Organization membership identity cannot be changed';
+      end if;
       if new.accepted_at is distinct from old.accepted_at and old.user_id is distinct from (select auth.uid()) then
         raise exception 'Only the invited member can accept an organization invitation';
       end if;
@@ -235,7 +238,7 @@ create policy marketplace_listings_seller_read on public.marketplace_listings
 for select to authenticated using (seller_id=(select auth.uid()));
 create policy marketplace_listings_seller_insert on public.marketplace_listings
 for insert to authenticated with check (
-  seller_id=(select auth.uid()) and status in ('draft','pending_review')
+  seller_id=(select auth.uid()) and status in ('draft','pending_review') and verification_status='unverified'
   and (organization_id is null or exists(
     select 1 from public.marketplace_organizations o
     where o.id=organization_id and (
