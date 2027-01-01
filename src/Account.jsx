@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 export function Team({ store }) {
   const [email, setEmail] = useState("");
@@ -29,11 +29,20 @@ export function Assistant({ store }) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   async function submit(e) {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
-    try { setAnswer(await store.ask(question)); } catch (err) { setAnswer(err.message); }
-    setBusy(false);
+    try {
+      setAnswer(await store.ask(question));
+    } catch (err) {
+      setAnswer(err.message);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   }
   return (
     <section className="panel">
