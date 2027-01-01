@@ -222,3 +222,20 @@ test("a deleted record stays successful when best-effort document cleanup fails"
   assert.equal(db.calls.length, 1);
   assert.equal(db.calls[0].table, "expenses");
 });
+
+
+test("cloud records retain cancelled maintenance history", async () => {
+  const db = fakeDb((table) => ({
+    data: table === "maintenance_requests" ? [{
+      id: "m-cancelled", title: "Cancelled repair", property_id: "p1",
+      unit_label: "1", priority: "normal", status: "cancelled",
+      actual_cost: 0, due_date: null, description: "", completed_at: null,
+    }] : [],
+    error: null,
+  }));
+  const data = await loadAll(db, "ws1");
+  assert.equal(data.maintenance.length, 1);
+  assert.equal(data.maintenance[0].status, "cancelled");
+  const maintenanceQuery = db.calls.find((call) => call.table === "maintenance_requests");
+  assert.equal(maintenanceQuery.steps.some((step) => step[0] === "neq" && step[1] === "status" && step[2] === "cancelled"), false);
+});
