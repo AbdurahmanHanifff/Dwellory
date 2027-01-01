@@ -35,7 +35,19 @@ Deno.serve(async (req) => {
   if (!user) return reply({ error: "Sign in first." }, 401);
   if (!allowed.includes((user.email ?? "").toLowerCase())) return reply({ error: "This account is not allowed to use the assistant." }, 403);
 
-  const body = await req.json().catch(() => null);
+  // Bound request bytes before JSON parsing. A character limit on the question
+  // alone does not prevent an oversized JSON body from consuming memory.
+  const MAX_BODY_BYTES = 16 * 1024;
+  const declaredLength = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_BODY_BYTES) return reply({ error: "Request is too large." }, 413);
+  let body: any = null;
+  try {
+    const bytes = await req.arrayBuffer();
+    if (bytes.byteLength > MAX_BODY_BYTES) return reply({ error: "Request is too large." }, 413);
+    body = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return reply({ error: "A valid JSON request is required." }, 400);
+  }
   const { question, workspace, month } = body ?? {};
   if (!body || typeof question !== "string" || !question.trim() || question.length > 1000
     || typeof workspace !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspace)
