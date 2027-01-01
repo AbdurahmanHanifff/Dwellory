@@ -31,7 +31,15 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => null);
   const { question, workspace } = body ?? {};
-  if (!body || typeof question !== "string" || !question.trim() || question.length > 1000 || typeof workspace !== "string" || workspace.length > 64) return reply({ error: "Ask a question of up to 1000 characters." }, 400);
+  if (!body || typeof question !== "string" || !question.trim() || question.length > 1000 || typeof workspace !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspace)) return reply({ error: "Ask a question of up to 1000 characters." }, 400);
+
+  // Check workspace membership before making a billable third-party request.
+  const { data: canRead, error: accessError } = await db.rpc("has_access", {
+    workspace,
+    need_write: false,
+  });
+  if (accessError) return reply({ error: "Could not verify workspace access." }, 403);
+  if (canRead !== true) return reply({ error: "You do not have access to this workspace." }, 403);
 
   // Supabase/PostgREST caps a response page. Read every page so portfolio
   // totals do not silently ignore records after the first 1,000.
