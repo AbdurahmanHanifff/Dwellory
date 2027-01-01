@@ -62,7 +62,6 @@ export async function loadAll(db, ws) {
   const entries = await Promise.all(Object.entries(KINDS).map(async ([kind, { table, from }]) => {
     const rows = await readAll(() => {
       let q = db.from(table).select("*").eq("owner_id", ws);
-      if (kind === "maintenance") q = q.neq("status", "cancelled");
       return q.order("created_at", { ascending: false }).order("id");
     });
     return [kind, rows.map(from)];
