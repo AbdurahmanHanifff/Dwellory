@@ -90,3 +90,24 @@ test("rent changes freeze the final month for former tenants", () => {
   assert.deepEqual(missingMonths(tenant, [oldJanuary], "2026-02-20"), []);
   assert.deepEqual(missingMonths(left, [oldJanuary], "2026-06-20"), ["2026-02-01"]);
 });
+
+
+test("calendar export escapes lone carriage returns and sanitizes event IDs", () => {
+  const hostile = {
+    id: "tenant\\r\\nBEGIN:VEVENT",
+    name: "Tenant\\rBEGIN:VEVENT",
+    rent: 100,
+    dueDay: 1,
+    start: "2026-01-01",
+  };
+  const output = calendar(
+    { tenants: [hostile], payments: [], leases: [], maintenance: [] },
+    "2026-01-05",
+    new Date("2026-01-01T00:00:00Z"),
+  );
+  const lines = output.split("\\r\\n");
+  assert.equal(lines.filter((line) => line === "BEGIN:VEVENT").length, 1);
+  assert.equal(lines.filter((line) => line === "END:VEVENT").length, 1);
+  assert.ok(lines.some((line) => line === "UID:tenant__BEGIN_VEVENT@dwellory"));
+  assert.ok(lines.some((line) => line.includes("Tenant\\\\nBEGIN:VEVENT")));
+});
