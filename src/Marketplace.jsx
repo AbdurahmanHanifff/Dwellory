@@ -1,0 +1,156 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Search, Plus, X, Heart, MessageCircle, ShieldCheck, Globe2, RefreshCw } from "lucide-react";
+import { supabase } from "./lib/supabase.js";
+import "./marketplace.css";
+
+const TYPES = ["house","apartment","condo","land","farm","commercial","industrial","mixed_use","other"];
+const COUNTRIES = [["","All countries"],["GY","Guyana"],["US","United States"],["CA","Canada"],["GB","United Kingdom"],["BR","Brazil"],["TT","Trinidad and Tobago"],["SR","Suriname"],["AE","United Arab Emirates"],["IN","India"],["AU","Australia"]];
+const money = (amount, currency) => {
+  try { return new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:2}).format(Number(amount)); }
+  catch { return currency+" "+Number(amount).toLocaleString(); }
+};
+const clean = (s) => String(s || "").trim().slice(0,160);
+
+export default function Marketplace() {
+  const [items,setItems] = useState([]);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
+  const [term,setTerm] = useState("");
+  const [country,setCountry] = useState("");
+  const [purpose,setPurpose] = useState("sale");
+  const [type,setType] = useState("");
+  const [currency,setCurrency] = useState("");
+  const [sort,setSort] = useState("new");
+  const [user,setUser] = useState(null);
+  const [saved,setSaved] = useState([]);
+  const [selected,setSelected] = useState(null);
+  const [showForm,setShowForm] = useState(false);
+  const [notice,setNotice] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [form,setForm] = useState({title:"",country_code:"GY",region:"",locality:"",purpose:"sale",property_type:"house",price_amount:"",currency_code:"GYD",price_period:"total",bedrooms:"",bathrooms:"",land_area:"",land_area_unit:"sqft",description:""});
+  const [message,setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    if (!supabase) { setItems([]); setLoading(false); return; }
+    try {
+      let query = supabase.from("marketplace_listings").select("id,seller_id,country_code,region,locality,address_display,purpose,property_type,title,description,price_amount,currency_code,price_period,bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at").eq("status","published").order("published_at",{ascending:false}).limit(60);
+      if (country) query=query.eq("country_code",country);
+      if (purpose) query=query.eq("purpose",purpose);
+      if (type) query=query.eq("property_type",type);
+      if (currency) query=query.eq("currency_code",currency);
+      if (term.trim()) query=query.ilike("title","%"+term.trim().replace(/[%_]/g,"")+"%");
+      if (sort==="price_asc") query=query.order("price_amount",{ascending:true});
+      if (sort==="price_desc") query=query.order("price_amount",{ascending:false});
+      const {data,error:e}=await query;
+      if (e) throw e;
+      setItems(data||[]);
+    } catch(e) { setError(e.message||"Could not load listings."); }
+    finally { setLoading(false); }
+  },[country,purpose,type,currency,term,sort]);
+
+  useEffect(()=>{ load(); },[load]);
+  useEffect(()=>{
+    if (!supabase) return;
+    supabase.auth.getUser().then(({data})=>setUser(data.user||null)).catch(()=>setUser(null));
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setUser(session?.user||null));
+    return ()=>subscription.unsubscribe();
+  },[]);
+  useEffect(()=>{
+    if (!supabase || !user) { setSaved([]); return; }
+    supabase.from("marketplace_favorites").select("listing_id").eq("user_id",user.id)
+      .then(({data})=>setSaved((data||[]).map(x=>x.listing_id))).catch(()=>setSaved([]));
+  },[user]);
+
+  const toggleSaved = async (id) => {
+    if (!user) { setNotice("Sign in to save properties."); return; }
+    const exists=saved.includes(id);
+    setSaved(old=>exists?old.filter(x=>x!==id):[...old,id]);
+    const result=exists
+      ? await supabase.from("marketplace_favorites").delete().eq("user_id",user.id).eq("listing_id",id)
+      : await supabase.from("marketplace_favorites").insert({user_id:user.id,listing_id:id});
+    if (result.error) { setSaved(old=>exists?[...old,id]:old.filter(x=>x!==id)); setNotice(result.error.message); }
+  };
+
+  const submitListing = async (event) => {
+    event.preventDefault();
+    if (!user) { setNotice("Sign in before submitting a listing."); return; }
+    const title=clean(form.title), price=Number(form.price_amount);
+    if (title.length<8 || !Number.isFinite(price) || price<=0 || !/^[A-Z]{2}$/.test(form.country_code) || !/^[A-Z]{3}$/.test(form.currency_code)) {
+      setNotice("Enter a title of at least 8 characters, a valid country and currency code, and a price greater than zero."); return;
+    }
+    setBusy(true); setNotice("");
+    try {
+      const row={
+        seller_id:user.id,country_code:form.country_code,region:clean(form.region),locality:clean(form.locality),
+        purpose:form.purpose,property_type:form.property_type,title,description:String(form.description).slice(0,12000),
+        price_amount:price,currency_code:form.currency_code,price_period:form.price_period,
+        bedrooms:form.bedrooms===""?null:Number(form.bedrooms),bathrooms:form.bathrooms===""?null:Number(form.bathrooms),
+        land_area:form.land_area===""?null:Number(form.land_area),land_area_unit:form.land_area?form.land_area_unit:null,
+        status:"pending_review",verification_status:"unverified"
+      };
+      const {error:e}=await supabase.from("marketplace_listings").insert(row);
+      if (e) throw e;
+      setShowForm(false); setForm({...form,title:"",description:"",price_amount:"",region:"",locality:""});
+      setNotice("Your listing was submitted for review. It will appear publicly after moderation.");
+    } catch(e) { setNotice(e.message||"Could not submit listing."); }
+    finally { setBusy(false); }
+  };
+
+  const sendEnquiry = async () => {
+    if (!user) { setNotice("Sign in to contact the seller."); return; }
+    if (!selected || message.trim().length<10) { setNotice("Write a message of at least 10 characters."); return; }
+    setBusy(true);
+    try {
+      const {error:e}=await supabase.from("marketplace_enquiries").insert({listing_id:selected.id,buyer_id:user.id,seller_id:selected.seller_id,message:message.trim()});
+      if (e) throw e;
+      setMessage(""); setNotice("Your enquiry has been sent."); setSelected(null);
+    } catch(e) { setNotice(e.message||"Could not send enquiry."); }
+    finally { setBusy(false); }
+  };
+
+  const countries=useMemo(()=>COUNTRIES,[ ]);
+  return <section className="marketplace">
+    <div className="marketplace-hero">
+      <div className="marketplace-eyebrow"><Globe2 size={15}/> DWELLORY · GLOBAL PROPERTY MARKETPLACE</div>
+      <h2>Find your place in the world.</h2>
+      <p>Explore homes, apartments, land and commercial property across countries. Prices remain in the seller's stated currency.</p>
+      <div className="marketplace-search"><Search size={18}/><input aria-label="Search property titles" placeholder="Search property, town or keyword" value={term} onChange={e=>setTerm(e.target.value)}/><button onClick={load}>Search</button></div>
+    </div>
+    <div className="marketplace-toolbar">
+      <div className="marketplace-filters">
+        <select aria-label="Country" value={country} onChange={e=>setCountry(e.target.value)}>{countries.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+        <select aria-label="Buy or rent" value={purpose} onChange={e=>setPurpose(e.target.value)}><option value="sale">Buy</option><option value="rent">Rent</option><option value="lease">Lease</option><option value="short_stay">Short stay</option></select>
+        <select aria-label="Property type" value={type} onChange={e=>setType(e.target.value)}><option value="">All property types</option>{TYPES.map(v=><option key={v} value={v}>{v.replace("_"," ").replace(/^./,s=>s.toUpperCase())}</option>)}</select>
+        <select aria-label="Currency" value={currency} onChange={e=>setCurrency(e.target.value)}><option value="">Any currency</option>{["GYD","USD","CAD","GBP","EUR","BRL","TTD","SRD","AED","INR","AUD"].map(v=><option key={v}>{v}</option>)}</select>
+        <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
+      </div>
+      <button className="marketplace-primary" onClick={()=>setShowForm(true)}><Plus size={16}/> List a property</button>
+    </div>
+    {notice && <div className="marketplace-notice" role="status">{notice}<button aria-label="Dismiss" onClick={()=>setNotice("")}><X size={14}/></button></div>}
+    {!supabase && <div className="marketplace-empty"><h3>Marketplace backend not connected yet</h3><p>The global marketplace interface is ready, but live listings require the Supabase project to be configured and migration 0013 to be applied. No sample properties are shown as real inventory.</p></div>}
+    {error && <div className="marketplace-notice" role="alert">{error}<button onClick={load}><RefreshCw size={14}/> Retry</button></div>}
+    {supabase && <div className="marketplace-results"><div className="marketplace-results-head"><b>{loading?"Loading listings…":items.length+" properties"}</b><span>Worldwide discovery · seller currency</span></div>
+      {loading ? <div className="marketplace-empty">Loading property listings…</div> : !items.length ? <div className="marketplace-empty"><h3>No matching listings yet</h3><p>Try another country or property type. New properties will appear after sellers publish them and moderation is complete.</p></div> :
+      <div className="marketplace-grid">{items.map(x=><article className="marketplace-card" key={x.id}>
+        <div className="marketplace-card-cover"><span>{x.property_type.replace("_"," ")}</span><button aria-label="Save property" onClick={()=>toggleSaved(x.id)}><Heart size={17} fill={saved.includes(x.id)?"currentColor":"none"}/></button><div className="marketplace-cover-icon"><Globe2 size={30}/></div></div>
+        <div className="marketplace-card-body"><div className="marketplace-card-location">{[x.locality,x.region,x.country_code].filter(Boolean).join(", ")}</div><h3>{x.title}</h3><strong>{money(x.price_amount,x.currency_code)}{x.price_period!=="total"&&<small> / {x.price_period.replace("ly","")}</small>}</strong>
+          <div className="marketplace-card-meta">{x.bedrooms!=null?x.bedrooms+" beds · ":""}{x.bathrooms!=null?x.bathrooms+" baths · ":""}{x.land_area?x.land_area+" "+x.land_area_unit:""}</div>
+          <div className="marketplace-card-actions"><button onClick={()=>setSelected(x)}>View details</button><span>{x.verification_status==="verified"?<><ShieldCheck size={13}/> Verified</>:"Seller not verified"}</span></div>
+        </div>
+      </article>)}</div>}
+    </div>}
+    {selected && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Property details"><div className="marketplace-dialog"><button className="marketplace-close" onClick={()=>setSelected(null)} aria-label="Close"><X/></button><div className="marketplace-detail-cover"><Globe2 size={40}/></div><div className="marketplace-card-location">{[selected.locality,selected.region,selected.country_code].filter(Boolean).join(", ")}</div><h2>{selected.title}</h2><h3>{money(selected.price_amount,selected.currency_code)}</h3><p>{selected.description||"The seller has not added a description."}</p><p>{selected.bedrooms??"—"} bedrooms · {selected.bathrooms??"—"} bathrooms · {selected.property_type.replace("_"," ")}</p><p className="marketplace-disclaimer">Listing information is supplied by the seller. Verification status is shown separately; always perform independent legal and ownership checks.</p><label>Message seller<textarea rows="4" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Ask about availability, viewing or property details."/></label><button className="marketplace-primary" disabled={busy} onClick={sendEnquiry}><MessageCircle size={16}/> Send enquiry</button></div></div>}
+    {showForm && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Create listing"><form className="marketplace-dialog marketplace-form" onSubmit={submitListing}><button type="button" className="marketplace-close" onClick={()=>setShowForm(false)} aria-label="Close"><X/></button><h2>List a property</h2><p>New listings are reviewed before becoming public. Do not include private identity documents in the description.</p>
+      <label>Listing title<input required minLength="8" maxLength="160" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label>
+      <div className="marketplace-form-row"><label>Country code<input required maxLength="2" value={form.country_code} onChange={e=>setForm({...form,country_code:e.target.value.toUpperCase()})}/></label><label>Currency code<input required maxLength="3" value={form.currency_code} onChange={e=>setForm({...form,currency_code:e.target.value.toUpperCase()})}/></label></div>
+      <div className="marketplace-form-row"><label>Region / state<input maxLength="120" value={form.region} onChange={e=>setForm({...form,region:e.target.value})}/></label><label>City / locality<input maxLength="120" value={form.locality} onChange={e=>setForm({...form,locality:e.target.value})}/></label></div>
+      <div className="marketplace-form-row"><label>Purpose<select value={form.purpose} onChange={e=>setForm({...form,purpose:e.target.value})}><option value="sale">For sale</option><option value="rent">For rent</option><option value="lease">For lease</option><option value="short_stay">Short stay</option></select></label><label>Property type<select value={form.property_type} onChange={e=>setForm({...form,property_type:e.target.value})}>{TYPES.map(v=><option key={v} value={v}>{v.replace("_"," ")}</option>)}</select></label></div>
+      <div className="marketplace-form-row"><label>Price<input required type="number" min="0.01" step="0.01" value={form.price_amount} onChange={e=>setForm({...form,price_amount:e.target.value})}/></label><label>Price period<select value={form.price_period} onChange={e=>setForm({...form,price_period:e.target.value})}><option value="total">Total</option><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="nightly">Nightly</option><option value="yearly">Yearly</option><option value="per_sqft">Per sq ft</option><option value="per_acre">Per acre</option></select></label></div>
+      <div className="marketplace-form-row"><label>Bedrooms<input type="number" min="0" max="100" value={form.bedrooms} onChange={e=>setForm({...form,bedrooms:e.target.value})}/></label><label>Bathrooms<input type="number" min="0" max="100" step="0.5" value={form.bathrooms} onChange={e=>setForm({...form,bathrooms:e.target.value})}/></label></div>
+      <label>Land area<input type="number" min="0.01" step="any" value={form.land_area} onChange={e=>setForm({...form,land_area:e.target.value})}/></label>
+      <label>Description<textarea rows="5" maxLength="12000" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>
+      <button className="marketplace-primary" disabled={busy} type="submit">{busy?"Submitting…":"Submit for review"}</button>
+    </form></div>}
+  </section>;
+}
