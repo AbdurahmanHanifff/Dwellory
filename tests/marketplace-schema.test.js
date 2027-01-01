@@ -41,7 +41,7 @@ test("public media projection omits seller identifiers and excludes unapproved o
 test("seller cannot self-publish or self-verify listings and organizations", () => {
   assert.match(sql, /Only trusted marketplace moderation can publish listings/);
   assert.match(sql, /Only trusted marketplace moderation can change verification status/);
-  assert.match(sql, /tg_op = 'INSERT' and new.verification_status <> 'unverified'/);
+  assert.match(sql, /tg_op = 'INSERT' and \(new.verification_status <> 'unverified' or new.published_at is not null or new.expires_at is not null\)/);
   assert.match(sql, /Only trusted marketplace moderation can change organization verification/);
   assert.match(sql, /Only trusted marketplace moderation can approve listing media/);
   assert.match(sql, /Listing media ownership and storage identity cannot be changed/);
