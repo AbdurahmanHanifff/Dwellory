@@ -129,6 +129,18 @@ export async function attach(db, ws, kind, record, file) {
   const ext = TYPES[file.type];
   if (!ext) throw new Error("Only PDF, JPEG and PNG files can be attached.");
   if (file.size > 10 * 1024 * 1024) throw new Error("Files must be 10 MB or smaller.");
+  // MIME types and file names are user-controlled. Verify the actual file signature
+  // before storing it in the private document bucket.
+  if (typeof file.slice !== "function") throw new Error("This file could not be verified. Please choose it again.");
+  const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const signatures = {
+    "application/pdf": [0x25, 0x50, 0x44, 0x46, 0x2d],
+    "image/jpeg": [0xff, 0xd8, 0xff],
+    "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  };
+  if (!signatures[file.type].every((byte, index) => header[index] === byte)) {
+    throw new Error("The file contents do not match its selected file type.");
+  }
   const path = `${ws}/${kind}/${record.id}/${crypto.randomUUID()}.${ext}`;
   const storage = db.storage.from(BUCKET);
   check(await storage.upload(path, file, { contentType: file.type }));
