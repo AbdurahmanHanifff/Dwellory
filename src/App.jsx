@@ -264,6 +264,7 @@ export default function App({ store, email, signOut }) {
             {canWrite && !["Reports", "Settings", "Co-pilot"].includes(page) && <button className="primary" onClick={() => edit(addKind)}><Plus /> Add</button>}
           </div>
           {store.error && <div className="notice" role="alert">Could not load your records: {store.error}</div>}
+          {store.warning && <div className="notice" role="alert">{store.warning}</div>}
           {store.loading && <p>Loading your records…</p>}
 
           {page === "Overview" && <>
