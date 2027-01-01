@@ -133,6 +133,25 @@ select expect_count($rent$select count(*) from tenants
   where id = '20000000-0000-0000-0000-000000000001'
     and monthly_rent = 200 and full_name = 'A tenant revised'$rent$, 1);
 
+-- Direct table updates are protected by the same snapshot trigger.
+insert into tenants (id, property_id, unit_label, full_name, monthly_rent, rent_start)
+values ('20000000-0000-0000-0000-000000000003',
+  '10000000-0000-0000-0000-000000000002', 'D', 'Direct update tenant', 100, '2026-01-01');
+update tenants set monthly_rent = 150
+  where id = '20000000-0000-0000-0000-000000000003';
+select expect_count(
+  $rent$select count(*) from rent_payments
+    where tenant_id = '20000000-0000-0000-0000-000000000003'
+      and period_month >= '2026-01-01'
+      and period_month < date_trunc('month', current_date)::date$rent$,
+  (extract(year from current_date)::integer - 2026) * 12
+    + extract(month from current_date)::integer - 1
+);
+select expect_count($rent$select count(*) from rent_payments
+  where tenant_id = '20000000-0000-0000-0000-000000000003' and amount_due = 100$rent$,
+  (extract(year from current_date)::integer - 2026) * 12
+    + extract(month from current_date)::integer - 1
+);
 -- A failed property change rolls back all historical snapshot inserts.
 insert into tenants (id, property_id, unit_label, full_name, monthly_rent, rent_start)
 values ('20000000-0000-0000-0000-000000000002',
@@ -155,9 +174,9 @@ select expect_count($rent$select count(*) from tenants
 select public.set_tenant_move_out(
   '00000000-0000-0000-0000-00000000000a',
   '20000000-0000-0000-0000-000000000001',
-  '2026-03-31'
+  (date_trunc('month', current_date) - interval '1 day')::date
 );
-select expect_count($$select count(*) from tenants where id = '20000000-0000-0000-0000-000000000001' and tenancy_status = 'ended' and ended_on = '2026-03-31'$$, 1);
+select expect_count($$select count(*) from tenants where id = '20000000-0000-0000-0000-000000000001' and tenancy_status = 'ended' and ended_on = (date_trunc('month', current_date) - interval '1 day')::date$$, 1);
 select expect_count($$select count(*) from leases where tenant_id = '20000000-0000-0000-0000-000000000001' and status = 'terminated'$$, 1);
 reset role;
 \echo Tenant move checks passed
