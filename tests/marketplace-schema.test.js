@@ -35,7 +35,7 @@ test("public media projection omits seller identifiers and excludes unapproved o
   assert.doesNotMatch(projection, /seller_id|moderation_status/);
   assert.match(view, /m.moderation_status='approved'/);
   assert.match(view, /l.status='published'/);
-  assert.ok(sql.includes("grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon"));
+  assert.ok(sql.includes("grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon,authenticated"));
 });
 
 test("seller cannot self-publish or self-verify listings and organizations", () => {
