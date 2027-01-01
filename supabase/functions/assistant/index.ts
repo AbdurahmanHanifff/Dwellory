@@ -42,8 +42,26 @@ Deno.serve(async (req) => {
   if (declaredLength > MAX_BODY_BYTES) return reply({ error: "Request is too large." }, 413);
   let body: any = null;
   try {
-    const bytes = await req.arrayBuffer();
-    if (bytes.byteLength > MAX_BODY_BYTES) return reply({ error: "Request is too large." }, 413);
+    const reader = req.body?.getReader();
+    if (!reader) return reply({ error: "A valid JSON request is required." }, 400);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return reply({ error: "Request is too large." }, 413);
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
     body = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return reply({ error: "A valid JSON request is required." }, 400);
