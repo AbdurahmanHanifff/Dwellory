@@ -15,6 +15,11 @@ export function monthsBetween(start, last) {
   return months;
 }
 
+// Preserve already-elapsed rent months if either the price or tenancy start changes.
+export function shouldSnapshotHistoricalRent(before, after) {
+  return !!before && (before.rent !== after.rent || before.start !== after.start);
+}
+
 export function monthRecord(tenant, payments, month) {
   const row = payments.find((p) => p.tenant === tenant.id && p.month === month);
   return { row, due: row ? row.due : tenant.rent, paid: row ? row.paid : 0 };
