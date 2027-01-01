@@ -33,6 +33,8 @@ test("a tenant with history is ended instead of deleted", async () => {
   assert.equal(method, "update");
   assert.equal(change.tenancy_status, "ended");
   assert.match(change.ended_on, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(db.calls[2].table, "leases");
+  assert.deepEqual(db.calls[2].steps[0], ["update", { status: "terminated" }]);
 });
 
 test("raising rent keeps the old amount for past unrecorded months", async () => {
