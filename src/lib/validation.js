@@ -15,14 +15,26 @@ const date = (v) => {
     && parsed.getUTCDate() === day;
 };
 
-// Fields the screens depend on. Anything else may be absent in older backups.
+// Validate financial and relationship invariants while allowing fields added in
+// newer app versions to be absent from older backups.
 const SHAPES = {
-  properties: (p) => text(p.name) && number(p.units) && number(p.occupied),
-  tenants: (t) => text(t.name) && number(t.rent) && (t.start === undefined || date(t.start)) && (!t.ended || date(t.ended)),
-  maintenance: (m) => text(m.title),
-  expenses: (e) => text(e.title) && number(e.amount) && (e.date === undefined || date(e.date)),
-  leases: (l) => date(l.start) && (!l.end || date(l.end)),
-  payments: (p) => date(p.month) && number(p.due) && number(p.paid),
+  properties: (p) => text(p.name) && !!p.name.trim()
+    && Number.isInteger(p.units) && p.units > 0
+    && Number.isInteger(p.occupied) && p.occupied >= 0 && p.occupied <= p.units
+    && (p.value === undefined || (number(p.value) && p.value >= 0))
+    && (p.address === undefined || (text(p.address) && p.address.length <= 500)),
+  tenants: (t) => text(t.name) && !!t.name.trim() && number(t.rent) && t.rent > 0
+    && (t.dueDay === undefined || (Number.isInteger(t.dueDay) && t.dueDay >= 1 && t.dueDay <= 28))
+    && (t.start === undefined || date(t.start)) && (!t.ended || date(t.ended)),
+  maintenance: (m) => text(m.title) && !!m.title.trim()
+    && (m.cost === undefined || (number(m.cost) && m.cost >= 0))
+    && (!m.dueDate || date(m.dueDate)),
+  expenses: (e) => text(e.title) && !!e.title.trim() && number(e.amount) && e.amount > 0
+    && (!e.date || date(e.date)),
+  leases: (l) => date(l.start) && (!l.end || (date(l.end) && l.end >= l.start))
+    && (l.deposit === undefined || (number(l.deposit) && l.deposit >= 0)),
+  payments: (p) => date(p.month) && p.month.endsWith("-01")
+    && number(p.due) && p.due >= 0 && number(p.paid) && p.paid >= 0 && p.paid <= p.due,
 };
 const OPTIONAL = ["leases", "payments"];
 
