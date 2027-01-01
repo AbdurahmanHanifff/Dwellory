@@ -56,3 +56,17 @@ test("unpaid rent is preserved even when no payment or lease row exists", () => 
   assert.equal(next.tenants.length, 1);
   assert.equal(next.tenants[0].ended, "2026-03-10");
 });
+import { persistLocalData } from "../src/lib/localPersistence.js";
+
+test("local persistence reports success only after storage accepts the data", () => {
+  let saved = "";
+  const storage = { setItem: (key, value) => { saved = key + ":" + value; } };
+  assert.equal(persistLocalData(storage, "dwellory-local", { properties: [] }), "");
+  assert.equal(saved, 'dwellory-local:{"properties":[]}');
+});
+
+test("local persistence warns when browser storage is full or unavailable", () => {
+  const storage = { setItem: () => { const error = new Error("quota"); error.name = "QuotaExceededError"; throw error; } };
+  assert.match(persistLocalData(storage, "dwellory-local", {}), /could not save your local data/i);
+  assert.match(persistLocalData(null, "dwellory-local", {}), /could not save your local data/i);
+});
