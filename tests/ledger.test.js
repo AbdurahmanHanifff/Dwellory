@@ -94,8 +94,8 @@ test("rent changes freeze the final month for former tenants", () => {
 
 test("calendar export escapes lone carriage returns and sanitizes event IDs", () => {
   const hostile = {
-    id: "tenant\\r\\nBEGIN:VEVENT",
-    name: "Tenant\\rBEGIN:VEVENT",
+    id: "tenant" + String.fromCharCode(13, 10) + "BEGIN:VEVENT",
+    name: "Tenant" + String.fromCharCode(13) + "BEGIN:VEVENT",
     rent: 100,
     dueDay: 1,
     start: "2026-01-01",
@@ -105,9 +105,9 @@ test("calendar export escapes lone carriage returns and sanitizes event IDs", ()
     "2026-01-05",
     new Date("2026-01-01T00:00:00Z"),
   );
-  const lines = output.split("\\r\\n");
+  const lines = output.split(String.fromCharCode(13, 10));
   assert.equal(lines.filter((line) => line === "BEGIN:VEVENT").length, 1);
   assert.equal(lines.filter((line) => line === "END:VEVENT").length, 1);
   assert.ok(lines.some((line) => line === "UID:tenant__BEGIN_VEVENT@dwellory"));
-  assert.ok(lines.some((line) => line.includes("Tenant\\\\nBEGIN:VEVENT")));
+  assert.ok(lines.some((line) => line.includes("Tenant" + "\\" + "nBEGIN:VEVENT")));
 });
