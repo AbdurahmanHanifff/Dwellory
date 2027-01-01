@@ -195,6 +195,18 @@ $$;
 create trigger marketplace_media_trusted_fields before update on public.marketplace_listing_media
 for each row execute function public.marketplace_guard_media_moderation();
 
+create function public.marketplace_guard_media_path() returns trigger
+language plpgsql set search_path = '' as $
+begin
+  if new.object_path not like 'listings/' || new.listing_id::text || '/%' then
+    raise exception 'Listing media must use a listing-scoped object path';
+  end if;
+  return new;
+end;
+$;
+create trigger marketplace_media_path_guard before insert or update on public.marketplace_listing_media
+for each row execute function public.marketplace_guard_media_path();
+
 create trigger marketplace_organizations_updated_at before update on public.marketplace_organizations
 for each row execute function public.marketplace_set_updated_at();
 create trigger marketplace_listings_updated_at before update on public.marketplace_listings
@@ -329,7 +341,7 @@ create policy marketplace_reports_reporter_read on public.marketplace_reports
 for select to authenticated using (reporter_id=(select auth.uid()));
 
 -- Listing images are publicly readable only after upload approval; object writes are scoped
--- to a seller-owned listing folder: <seller UUID>/<listing UUID>/<random filename>.
+-- to a listing-scoped folder: listings/<listing UUID>/<random filename>; seller ownership is checked against the listing row.
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('dwellory-listing-media','dwellory-listing-media',false,20971520,
   array['image/jpeg','image/png','image/webp','video/mp4'])
@@ -349,12 +361,12 @@ grant select on storage.objects to anon;
 create policy marketplace_media_object_seller_read on storage.objects
 for select to authenticated using (
   bucket_id='dwellory-listing-media'
-  and (storage.foldername(name))[1]=(select auth.uid())::text
+  and (storage.foldername(name))[1]='listings' and exists (select 1 from public.marketplace_listings l where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid()))
 );
 create policy marketplace_media_object_insert on storage.objects
 for insert to authenticated with check (
   bucket_id='dwellory-listing-media'
-  and (storage.foldername(name))[1]=(select auth.uid())::text
+  and (storage.foldername(name))[1]='listings'
   and exists (
     select 1 from public.marketplace_listings l
     where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid())
@@ -362,7 +374,7 @@ for insert to authenticated with check (
 );
 create policy marketplace_media_object_update on storage.objects
 for update to authenticated using (
-  bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]=(select auth.uid())::text
+  bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]='listings' and exists (select 1 from public.marketplace_listings l where l.id::text=(storage.foldername(name))[2] and l.seller_id=(select auth.uid()))
 ) with check (
   bucket_id='dwellory-listing-media' and (storage.foldername(name))[1]=(select auth.uid())::text
   and exists (
