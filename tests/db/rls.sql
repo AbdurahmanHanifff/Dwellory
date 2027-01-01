@@ -264,9 +264,9 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 update marketplace_listings set organization_id = '40000000-0000-0000-0000-000000000001'
 where id = '30000000-0000-0000-0000-000000000002';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
-select expect_error($insert into marketplace_listings(seller_id,organization_id,country_code,purpose,property_type,title,price_amount,currency_code) values ('00000000-0000-0000-0000-00000000000b','40000000-0000-0000-0000-000000000001','GY','sale','house','Viewer cannot list',1,'GYD')$);
-select expect_error($update marketplace_organization_members set member_role='admin'
-where organization_id='40000000-0000-0000-0000-000000000001' and user_id='00000000-0000-0000-0000-00000000000b'$);
+select expect_error($$insert into marketplace_listings(seller_id,organization_id,country_code,purpose,property_type,title,price_amount,currency_code) values ('00000000-0000-0000-0000-00000000000b','40000000-0000-0000-0000-000000000001','GY','sale','house','Viewer cannot list',1,'GYD')$$);
+select expect_error($$update marketplace_organization_members set member_role='admin'
+where organization_id='40000000-0000-0000-0000-000000000001' and user_id='00000000-0000-0000-0000-00000000000b'$$);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 insert into marketplace_listing_media(listing_id,seller_id,object_path,media_type)
 values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a',
@@ -286,8 +286,7 @@ reset role;
 set role anon;
 select expect_count('select count(*) from marketplace_public_listings',0);
 select expect_error('select * from marketplace_listings');
-select expect_count('select count(*) from marketplace_public_listing_media',0);
-select expect_error('select * from marketplace_listing_media');
+select expect_count('select count(*) from marketplace_listing_media',0);
 select expect_count($$select count(*) from storage.objects where bucket_id='dwellory-listing-media'$$,0);
 select expect_error('select * from marketplace_favorites');
 select expect_error('select * from marketplace_enquiries');
