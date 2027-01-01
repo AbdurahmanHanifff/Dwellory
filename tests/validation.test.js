@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validateMoveOut } from "../src/lib/validation.js";
+import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validateMoveOut, validatePayment } from "../src/lib/validation.js";
 
 const properties = [{ id: 7, name: "Rental" }];
 const tenants = [{ id: 4, name: "Tenant" }];
