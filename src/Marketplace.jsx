@@ -40,7 +40,7 @@ export default function Marketplace() {
     setLoading(true); setError("");
     if (!supabase) { setItems([]); setLoading(false); return; }
     try {
-      let query = supabase.from("marketplace_listings").select("id,seller_id,country_code,region,locality,address_display,purpose,property_type,title,description,price_amount,currency_code,price_period,bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at").eq("status","published").limit(60);
+      let query = supabase.from("marketplace_listings").select("id,country_code,region,locality,address_display,purpose,property_type,title,description,price_amount,currency_code,price_period,bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at").eq("status","published").limit(60);
       if (country) query=query.eq("country_code",country);
       if (purpose) query=query.eq("purpose",purpose);
       if (type) query=query.eq("property_type",type);
@@ -189,12 +189,12 @@ export default function Marketplace() {
     </div>
     <div className="marketplace-toolbar">
       <div className="marketplace-filters">
-        <input aria-label="Country code filter" maxLength="2" placeholder="Country code" value={country} onChange={e=>setCountry(e.target.value.toUpperCase())}/>
+        <input aria-label="Country code filter" maxLength="2" placeholder="Country code" value={country} onChange={e=>setCountry(e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,2))}/>
         <select aria-label="Buy or rent" value={purpose} onChange={e=>setPurpose(e.target.value)}><option value="sale">Buy</option><option value="rent">Rent</option><option value="lease">Lease</option><option value="short_stay">Short stay</option></select>
         <select aria-label="Property type" value={type} onChange={e=>setType(e.target.value)}><option value="">All property types</option>{TYPES.map(v=><option key={v} value={v}>{v.replace("_"," ").replace(/^./,s=>s.toUpperCase())}</option>)}</select>
         <input aria-label="Currency code" maxLength="3" placeholder="Currency (e.g. USD)" value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase().replace(/[^A-Z]/g,""))}/>
         <input aria-label="Region or state" maxLength="120" placeholder="Region / state" value={region} onChange={e=>setRegion(e.target.value)}/>
-        <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
+        <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc" disabled={!currency}>Price: low to high (select currency)</option><option value="price_desc" disabled={!currency}>Price: high to low (select currency)</option></select>
       </div>
       <div className="marketplace-toolbar-actions">
         {user && <><button className="marketplace-secondary" onClick={saveSearch}>Save search</button>
