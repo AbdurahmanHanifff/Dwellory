@@ -152,7 +152,7 @@ create function public.marketplace_guard_trusted_fields() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if current_user <> 'service_role' then
-    if tg_op = 'INSERT' and new.verification_status <> 'unverified' then
+    if tg_op = 'INSERT' and (new.verification_status <> 'unverified' or new.published_at is not null or new.expires_at is not null) then
       raise exception 'Only trusted marketplace moderation can change verification status';
     end if;
     if tg_op = 'UPDATE' then
