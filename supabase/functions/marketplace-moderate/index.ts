@@ -31,7 +31,8 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return reply({ error: "Sign in as an administrator." }, 401);
   const caller = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
-  const { data: { user }, error: authError } = await caller.auth.getUser();
+  const accessToken = authorization.slice("Bearer ".length);
+  const { data: { user }, error: authError } = await caller.auth.getUser(accessToken);
   if (authError || !user) return reply({ error: "Your session is invalid or expired." }, 401);
   if (!user.email_confirmed_at || user.app_metadata?.role !== "admin") {
     return reply({ error: "Marketplace administrator access is required." }, 403);
