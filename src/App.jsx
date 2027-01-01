@@ -139,7 +139,7 @@ export default function App({ store, email, signOut }) {
   }
 
   function clearPayment(p) {
-    if (confirm("Reverse all money recorded for this month?")) store.savePayment({ ...p, paid: 0, paidOn: "", reference: "" });
+    if (confirm("Clear the amount recorded as paid for this month in Dwellory? This only corrects the app record; it does not refund or move money.")) store.savePayment({ ...p, paid: 0, paidOn: "", reference: "" });
   }
 
   const receipt = (p) => printReceipt([["Tenant", tenantName(p.tenant)], ["Property", prop(byId(d.tenants, p.tenant)?.property)], ["Month", p.month.slice(0, 7)], ["Paid", cash(p.paid)], ["Still owed", cash(p.due - p.paid)], ["Method", label(METHODS, p.method)], ["Reference", p.reference || "-"], ["Last payment", p.paidOn]]);
@@ -306,7 +306,7 @@ export default function App({ store, email, signOut }) {
               <h3>Payments received</h3>
               {d.payments.filter((p) => p.paid > 0).sort((a, b) => String(b.paidOn || "").localeCompare(String(a.paidOn || ""))).map((p) => (
                 <p key={p.id}>{tenantName(p.tenant)} · {p.month.slice(0, 7)} · {cash(p.paid)} of {cash(p.due)} · {label(METHODS, p.method)}
-                  <button onClick={() => receipt(p)}>Receipt</button>{canWrite && <button onClick={() => clearPayment(p)}>Reverse</button>}
+                  <button onClick={() => receipt(p)}>Receipt</button>{canWrite && <button onClick={() => clearPayment(p)}>Clear record</button>}
                 </p>
               ))}
             </section>
