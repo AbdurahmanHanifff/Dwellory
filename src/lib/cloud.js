@@ -75,17 +75,25 @@ export async function addRecord(db, ws, kind, record) {
   return from(check(await db.from(table).insert({ ...to(record), owner_id: ws }).select().single()));
 }
 
-export async function updateRecord(db, ws, kind, record, data) {
+export async function updateRecord(db, ws, kind, record) {
   const { table, to } = KINDS[kind];
   if (kind === "tenants") {
-    const before = data.tenants.find((t) => t.id === record.id);
-    if (before && before.rent !== record.rent) {
-      const rows = missingMonths(before, data.payments).map((month) => ({ ...KINDS.payments.to({ tenant: before.id, month, due: before.rent, paid: 0, method: "manual" }), owner_id: ws }));
-      if (rows.length) check(await db.from("rent_payments").upsert(rows, { onConflict: "tenant_id,period_month", ignoreDuplicates: true }));
-    }
+    const tenant = to(record);
+    check(await db.rpc("update_tenant_with_rent_history", {
+      p_workspace_id: ws,
+      p_tenant_id: record.id,
+      p_property_id: tenant.property_id,
+      p_unit_label: tenant.unit_label,
+      p_full_name: tenant.full_name,
+      p_monthly_rent: tenant.monthly_rent,
+      p_rent_due_day: tenant.rent_due_day,
+      p_rent_start: tenant.rent_start,
+      p_email: tenant.email,
+      p_phone: tenant.phone,
+    }));
+    return;
   }
   check(await db.from(table).update(to(record)).eq("id", record.id).eq("owner_id", ws).select("id").single());
-}
 
 export async function moveOut(db, ws, tenant, date) {
   // One Postgres function keeps tenant status and lease termination atomic.
