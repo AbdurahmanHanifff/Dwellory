@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KINDS, attach, loadAll, removeRecord, updateRecord } from "../src/lib/cloud.js";
+import { KINDS, attach, loadAll, moveOut, removeRecord, updateRecord } from "../src/lib/cloud.js";
 
 function fakeDb(reply = () => ({ data: [] })) {
   const calls = [];
   return {
     calls,
+    rpc(name, args) {
+      const steps = [["rpc", name, args]];
+      calls.push({ table: "rpc", steps });
+      return Promise.resolve({ data: null, error: null });
+    },
     from(table) {
       const steps = [];
       const chain = new Proxy({}, {
@@ -29,12 +34,12 @@ test("every load is limited to the chosen workspace", async () => {
 test("a tenant with history is ended instead of deleted", async () => {
   const db = fakeDb((_, steps) => (steps[0][0] === "delete" ? { error: { code: "23503" } } : { data: null }));
   await removeRecord(db, "ws1", "tenants", { id: "t1" });
-  const [method, change] = db.calls[1].steps[0];
-  assert.equal(method, "update");
-  assert.equal(change.tenancy_status, "ended");
-  assert.match(change.ended_on, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(db.calls[2].table, "leases");
-  assert.deepEqual(db.calls[2].steps[0], ["update", { status: "terminated" }]);
+  assert.equal(db.calls[1].table, "rpc");
+  assert.deepEqual(db.calls[1].steps[0], ["rpc", "set_tenant_move_out", {
+    p_workspace_id: "ws1",
+    p_tenant_id: "t1",
+    p_move_out_date: "2027-01-01",
+  }]);
 });
 
 test("raising rent keeps the old amount for past unrecorded months", async () => {
@@ -97,4 +102,25 @@ test("a successful upload is removed when no matching record was updated", async
   );
   assert.equal(removed.length, 1);
   assert.match(removed[0], /^ws1\/leases\/missing-lease\/[0-9a-f-]+\.pdf$/);
+});
+
+
+test("tenant move-out and undo use the atomic database operation", async () => {
+  const db = fakeDb();
+  const tenant = { id: "t2" };
+  await moveOut(db, "ws2", tenant, "2026-12-31");
+  await moveOut(db, "ws2", tenant, "");
+
+  assert.deepEqual(db.calls.map((call) => call.steps[0]), [
+    ["rpc", "set_tenant_move_out", {
+      p_workspace_id: "ws2",
+      p_tenant_id: "t2",
+      p_move_out_date: "2026-12-31",
+    }],
+    ["rpc", "set_tenant_move_out", {
+      p_workspace_id: "ws2",
+      p_tenant_id: "t2",
+      p_move_out_date: null,
+    }],
+  ]);
 });
