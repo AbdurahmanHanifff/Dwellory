@@ -23,10 +23,11 @@ test("removing a tenant with rent or lease history archives instead of deleting"
   assert.equal(data.leases[0].status, "active");
 });
 
-test("removing a tenant without any linked history deletes only that tenant", () => {
+test("removing a future tenant without linked history or rent due deletes only that tenant", () => {
   const data = base();
   data.leases = [];
   data.payments = [];
+  data.tenants[0] = { ...data.tenants[0], start: "2027-01-15", dueDay: 28 };
   const next = removeLocalRecord(data, "tenants", data.tenants[0], "2026-12-31");
 
   assert.equal(next.tenants.length, 0);
@@ -54,14 +55,4 @@ test("unpaid rent is preserved even when no payment or lease row exists", () => 
 
   assert.equal(next.tenants.length, 1);
   assert.equal(next.tenants[0].ended, "2026-03-10");
-});
-
-test("a tenant with no history and no rent yet due can be removed", () => {
-  const data = base();
-  data.leases = [];
-  data.payments = [];
-  data.tenants[0] = { ...data.tenants[0], start: "2027-01-15", dueDay: 28 };
-  const next = removeLocalRecord(data, "tenants", data.tenants[0], "2026-12-31");
-
-  assert.equal(next.tenants.length, 0);
 });
