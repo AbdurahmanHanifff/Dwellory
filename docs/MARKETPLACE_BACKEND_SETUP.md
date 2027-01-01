@@ -2,7 +2,7 @@
 
 ## Current connected services
 
-The Dwellory Supabase project is `dwellory` in `us-east-1`. The repository migrations through `0015_enforce_marketplace_expiry.sql` have been applied to that project. Expired listings are excluded from direct public reads, buyer enquiries and listing reports. The `marketplace-moderate` Edge Function is deployed with JWT verification enabled.
+The Dwellory Supabase project is `dwellory` in `us-east-1`. The repository migrations through `0016_enforce_media_team_roles.sql` have been applied to that project. Expired listings are excluded from direct public reads, buyer enquiries and listing reports. Listing-media storage writes also enforce agency membership roles. The `marketplace-moderate` Edge Function is deployed with JWT verification enabled.
 
 The Vercel project `dwellory` is linked to this repository. Its production and preview environments already contain:
 - `VITE_SUPABASE_URL`
