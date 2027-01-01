@@ -162,6 +162,9 @@ begin
       if new.verification_status is distinct from old.verification_status then
         raise exception 'Only trusted marketplace moderation can change verification status';
       end if;
+      if new.published_at is distinct from old.published_at or new.expires_at is distinct from old.expires_at then
+        raise exception 'Only trusted marketplace moderation can change publication dates';
+      end if;
     end if;
   end if;
   return new;
