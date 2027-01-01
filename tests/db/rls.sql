@@ -266,7 +266,7 @@ where organization_id='40000000-0000-0000-0000-000000000001' and user_id='000000
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 insert into marketplace_listing_media(listing_id,seller_id,object_path,media_type)
 values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a',
-'00000000-0000-0000-0000-00000000000a/30000000-0000-0000-0000-000000000001/cover.jpg','image');
+'listings/30000000-0000-0000-0000-000000000001/cover.jpg','image');
 select expect_error($$update marketplace_listing_media set moderation_status = 'approved' where listing_id = '30000000-0000-0000-0000-000000000001'$$);
 
 select expect_error($$insert into marketplace_listings(seller_id,country_code,purpose,property_type,title,price_amount,currency_code) values ('00000000-0000-0000-0000-00000000000b','GY','sale','house','Not your listing',1,'GYD')$$);
