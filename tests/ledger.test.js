@@ -108,6 +108,6 @@ test("calendar export escapes lone carriage returns and sanitizes event IDs", ()
   const lines = output.split(String.fromCharCode(13, 10));
   assert.equal(lines.filter((line) => line === "BEGIN:VEVENT").length, 1);
   assert.equal(lines.filter((line) => line === "END:VEVENT").length, 1);
-  assert.ok(lines.some((line) => line === "UID:tenant__BEGIN_VEVENT@dwellory"));
+  assert.ok(lines.some((line) => line === "UID:rent-tenant__BEGIN_VEVENT@dwellory"));
   assert.ok(lines.some((line) => line.includes("Tenant" + "\\" + "nBEGIN:VEVENT")));
 });
