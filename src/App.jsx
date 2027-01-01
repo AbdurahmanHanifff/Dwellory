@@ -107,7 +107,7 @@ export default function App({ store, email, signOut }) {
     }
     const warning = kind !== "tenants" ? "Delete record? This cannot be undone."
       : cloud ? "Remove this tenant? Tenants with history are marked as ended and their records are kept."
-      : "Remove this tenant, with their leases and payments?";
+      : "Tenants with linked leases or payments will be archived and their history kept. Remove this tenant?";
     if (confirm(warning)) store.remove(kind, record);
   }
 
