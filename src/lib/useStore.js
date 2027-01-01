@@ -6,31 +6,35 @@ import { seed } from "./seed.js";
 import { localDate, periodMonth } from "./dates.js";
 import { removeLocalRecord } from "./localRecords.js";
 import { isNative } from "./native.js";
-import { persistLocalData } from "./localPersistence.js";
+import { persistLocalData, readLocalData } from "./localPersistence.js";
+import { isValidBackup } from "./validation.js";
 
 const KEY = "dwellory-local";
 
 function readLocal() {
+  const fallback = () => normalize(structuredClone(seed));
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
-    return normalize(raw && ["properties", "tenants", "maintenance", "expenses"].every((k) => Array.isArray(raw[k])) ? raw : structuredClone(seed));
+    return readLocalData(localStorage, KEY, fallback, isValidBackup);
   } catch {
-    return normalize(structuredClone(seed));
+    return readLocalData(null, KEY, fallback, isValidBackup);
   }
 }
 
 const newId = () => Date.now() + Math.floor(Math.random() * 1000);
 
 export function useLocalStore() {
-  const [data, setData] = useState(readLocal);
-  const [storageWarning, setStorageWarning] = useState("");
+  const [initial] = useState(readLocal);
+  const [data, setData] = useState(initial.data);
+  const [storageWarning, setStorageWarning] = useState(initial.warning);
+  const [canPersist, setCanPersist] = useState(initial.canPersist);
   useEffect(() => {
+    if (!canPersist) return;
     try {
       setStorageWarning(persistLocalData(localStorage, KEY, data));
     } catch {
       setStorageWarning("This browser could not save your local data. Changes may be lost when you close or refresh the app. Download a backup from Reports.");
     }
-  }, [data]);
+  }, [data, canPersist]);
 
   return {
     cloud: false, canWrite: true, data, loading: false, error: "", warning: storageWarning,
@@ -54,8 +58,8 @@ export function useLocalStore() {
       ...v,
       payments: [{ ...payment, id: payment.id ?? newId() }, ...v.payments.filter((p) => !(p.tenant === payment.tenant && p.month === payment.month))],
     })),
-    replace: (next) => setData(normalize(next)),
-    reset: () => setData(normalize(structuredClone(seed))),
+    replace: (next) => { setData(normalize(next)); setCanPersist(true); },
+    reset: () => { setData(normalize(structuredClone(seed))); setCanPersist(true); },
   };
 }
 
