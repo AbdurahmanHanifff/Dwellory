@@ -16,6 +16,7 @@ test("deployment security policy blocks script injection and framing", () => {
   assert.match(policy, /frame-ancestors 'none'/);
   assert.equal(headers.get("X-Frame-Options"), "DENY");
   assert.match(headers.get("Strict-Transport-Security"), /max-age=31536000/);
+  assert.doesNotMatch(headers.get("Strict-Transport-Security"), /includeSubDomains/i);
   assert.equal(headers.get("X-Content-Type-Options"), "nosniff");
 });
 
