@@ -119,37 +119,37 @@ select public.update_tenant_with_rent_history(
   '2', 'A tenant revised', 200, 1, '2026-01-01', null, null
 );
 select expect_count(
-  $select count(*) from rent_payments
+  $rent$select count(*) from rent_payments
     where tenant_id = '20000000-0000-0000-0000-000000000001'
       and period_month >= '2026-01-01'
-      and period_month < date_trunc('month', current_date)::date$,
+      and period_month < date_trunc('month', current_date)::date$rent$,
   (extract(year from current_date)::integer - 2026) * 12
     + extract(month from current_date)::integer - 1
 );
-select expect_count($select count(*) from rent_payments
+select expect_count($rent$select count(*) from rent_payments
   where tenant_id = '20000000-0000-0000-0000-000000000001'
-    and period_month = '2026-01-01' and amount_due = 100$, 1);
-select expect_count($select count(*) from tenants
+    and period_month = '2026-01-01' and amount_due = 100$rent$, 1);
+select expect_count($rent$select count(*) from tenants
   where id = '20000000-0000-0000-0000-000000000001'
-    and monthly_rent = 200 and full_name = 'A tenant revised'$, 1);
+    and monthly_rent = 200 and full_name = 'A tenant revised'$rent$, 1);
 
 -- A failed property change rolls back all historical snapshot inserts.
 insert into tenants (id, property_id, unit_label, full_name, monthly_rent, rent_start)
 values ('20000000-0000-0000-0000-000000000002',
   '10000000-0000-0000-0000-000000000002', 'F', 'Rollback tenant', 100,
   (date_trunc('month', current_date) - interval '2 months')::date);
-select expect_error($select public.update_tenant_with_rent_history(
+select expect_error($rent$select public.update_tenant_with_rent_history(
   '00000000-0000-0000-0000-00000000000a',
   '20000000-0000-0000-0000-000000000002',
   '10000000-0000-0000-0000-000000000099',
   'F', 'Rollback tenant', 500, 1,
   (date_trunc('month', current_date) - interval '2 months')::date,
   null, null
-)$);
-select expect_count($select count(*) from rent_payments
-  where tenant_id = '20000000-0000-0000-0000-000000000002'$, 0);
-select expect_count($select count(*) from tenants
-  where id = '20000000-0000-0000-0000-000000000002' and monthly_rent = 100$, 1);
+)$rent$);
+select expect_count($rent$select count(*) from rent_payments
+  where tenant_id = '20000000-0000-0000-0000-000000000002'$rent$, 0);
+select expect_count($rent$select count(*) from tenants
+  where id = '20000000-0000-0000-0000-000000000002' and monthly_rent = 100$rent$, 1);
 
 -- Tenant move-out and active lease termination commit together.
 select public.set_tenant_move_out(
