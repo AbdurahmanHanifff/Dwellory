@@ -6,6 +6,7 @@ import { seed } from "./seed.js";
 import { localDate, periodMonth } from "./dates.js";
 import { removeLocalRecord } from "./localRecords.js";
 import { isNative } from "./native.js";
+import { persistLocalData } from "./localPersistence.js";
 
 const KEY = "dwellory-local";
 
@@ -22,12 +23,17 @@ const newId = () => Date.now() + Math.floor(Math.random() * 1000);
 
 export function useLocalStore() {
   const [data, setData] = useState(readLocal);
+  const [storageWarning, setStorageWarning] = useState("");
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
+    try {
+      setStorageWarning(persistLocalData(localStorage, KEY, data));
+    } catch {
+      setStorageWarning("This browser could not save your local data. Changes may be lost when you close or refresh the app. Download a backup from Reports.");
+    }
   }, [data]);
 
   return {
-    cloud: false, canWrite: true, data, loading: false, error: "",
+    cloud: false, canWrite: true, data, loading: false, error: "", warning: storageWarning,
     add: async (kind, record) => setData((v) => ({ ...v, [kind]: [{ ...record, id: newId() }, ...v[kind]] })),
     update: async (kind, record) => setData((v) => {
       let payments = v.payments;
