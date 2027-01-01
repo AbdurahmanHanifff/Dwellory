@@ -287,23 +287,25 @@ select expect_count($$with changed as (update marketplace_listings set title = '
 select expect_error($$insert into marketplace_favorites(user_id,listing_id) values ('00000000-0000-0000-0000-00000000000a','30000000-0000-0000-0000-000000000001')$$);
 select expect_error($$insert into storage.objects(bucket_id,name) values ('dwellory-listing-media','listings/30000000-0000-0000-0000-000000000001/other.jpg')$$);
 reset role;
+set role service_role;
 insert into marketplace_listings(id,seller_id,country_code,purpose,property_type,title,price_amount,currency_code,status,published_at,expires_at)
 values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000a','GY','sale','house','Expired published listing',100,'GYD','published',now(),now()-interval '1 day');
+reset role;
 set role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
 select expect_count('select count(*) from marketplace_listings',0);
-select expect_error($insert into marketplace_enquiries(listing_id,buyer_id,message)
-values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000b','Enquiry for an expired listing must fail')$);
-select expect_error($insert into marketplace_reports(listing_id,reporter_id,reason)
-values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000b','fraud')$);
+select expect_error($$insert into marketplace_enquiries(listing_id,buyer_id,message)
+values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000b','Enquiry for an expired listing must fail')$$);
+select expect_error($$insert into marketplace_reports(listing_id,reporter_id,reason)
+values ('30000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-00000000000b','fraud')$$);
 reset role;
 set role anon;
 select expect_count('select count(*) from marketplace_public_listings',0);
-select expect_count('select count(*) from marketplace_listings',0);
+select expect_count('select count(id) from marketplace_listings',0);
 select expect_error('select seller_id from marketplace_listings');
 select expect_error('select location_lat from marketplace_listings');
 select expect_count('select count(*) from marketplace_public_listing_media',0);
-select expect_count('select count(*) from marketplace_listing_media',0);
+select expect_count('select count(id) from marketplace_listing_media',0);
 select expect_error('select seller_id from marketplace_listing_media');
 select expect_count($$select count(*) from storage.objects where bucket_id='dwellory-listing-media'$$,0);
 select expect_error('select * from marketplace_favorites');
