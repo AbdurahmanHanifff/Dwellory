@@ -133,6 +133,13 @@ select id,country_code,region,locality,
 from public.marketplace_listings
 where status='published' and (expires_at is null or expires_at > now());
 
+create view public.marketplace_public_listing_media with (security_barrier=true) as
+select m.id,m.listing_id,m.object_path,m.media_type,m.alt_text,m.display_order,m.created_at
+from public.marketplace_listing_media m
+join public.marketplace_listings l on l.id=m.listing_id
+where m.moderation_status='approved' and l.status='published'
+  and (l.expires_at is null or l.expires_at > now());
+
 create function public.marketplace_set_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -351,9 +358,8 @@ create policy marketplace_media_object_approved_read on storage.objects
 for select to anon,authenticated using (
   bucket_id='dwellory-listing-media'
   and exists (
-    select 1 from public.marketplace_listing_media m
-    join public.marketplace_listings l on l.id=m.listing_id
-    where m.object_path=name and m.moderation_status='approved' and l.status='published' and (l.expires_at is null or l.expires_at>now())
+    select 1 from public.marketplace_public_listing_media m
+    where m.object_path=name
   )
 );
 grant select on storage.objects to anon;
@@ -389,7 +395,7 @@ revoke all on public.marketplace_organizations,public.marketplace_organization_m
   public.marketplace_saved_searches,public.marketplace_enquiries,public.marketplace_reports from anon;
 revoke all on public.marketplace_listings from anon;
 revoke all on public.marketplace_listing_media from anon;
-grant select on public.marketplace_public_listings,public.marketplace_listing_media to anon;
+grant select on public.marketplace_public_listings,public.marketplace_public_listing_media to anon;
 grant select,insert,update,delete on public.marketplace_organizations,public.marketplace_organization_members,
   public.marketplace_listings,public.marketplace_listing_media,public.marketplace_favorites,
   public.marketplace_saved_searches,public.marketplace_enquiries,public.marketplace_reports to authenticated;
