@@ -56,3 +56,19 @@ test("editing a finished job keeps its completion date", () => {
   assert.equal(KINDS.maintenance.to({ ...job, notes: "x" }).completed_at, row.completed_at);
   assert.equal(KINDS.maintenance.to({ ...job, status: "open" }).completed_at, null);
 });
+
+
+test("failed attachment metadata update cleans up the newly uploaded file", async () => {
+  const removed = [];
+  const db = fakeDb(() => ({ error: { code: "42501", message: "denied" } }));
+  db.storage = { from: () => ({
+    upload: async () => ({ data: {}, error: null }),
+    remove: async (paths) => { removed.push(...paths); return { data: [], error: null }; },
+  }) };
+  await assert.rejects(
+    attach(db, "ws1", "leases", { id: "lease-1" }, { type: "application/pdf", size: 100 }),
+    /denied/,
+  );
+  assert.equal(removed.length, 1);
+  assert.match(removed[0], /^ws1\/leases\/lease-1\/[0-9a-f-]+\.pdf$/);
+});
