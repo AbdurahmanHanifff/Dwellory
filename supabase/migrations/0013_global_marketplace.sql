@@ -65,7 +65,15 @@ create table public.marketplace_listings (
 );
 create policy marketplace_media_update on storage.objects for update to authenticated
 using (bucket_id = 'dwellory-listing-media' and (storage.foldername(name))[1] = (select auth.uid())::text)
-with check (bucket_id = 'dwellory-listing-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+with check (
+  bucket_id = 'dwellory-listing-media'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (
+    select 1 from public.marketplace_listings l
+    where l.id::text = (storage.foldername(name))[2]
+      and l.seller_id = (select auth.uid())
+  )
+);
 create policy marketplace_media_delete on storage.objects for delete to authenticated
 using (bucket_id = 'dwellory-listing-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
