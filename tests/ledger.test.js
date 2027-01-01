@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { localDate, periodMonth } from "../src/lib/dates.js";
-import { calendar, monthsBetween, normalize, reminders, rentState } from "../src/lib/ledger.js";
+import { calendar, missingMonths, monthsBetween, normalize, reminders, rentState } from "../src/lib/ledger.js";
 import { receiptHtml } from "../src/lib/receipt.js";
 import { validatePayment } from "../src/lib/validation.js";
 
@@ -81,4 +81,12 @@ test("a former tenant owes up to the final month and no further", () => {
   assert.equal(state.balance, 100);
   assert.equal(state.due, 0);
   assert.doesNotMatch(calendar({ tenants: [left], payments: [], leases: [], maintenance: [] }, "2026-06-20"), /Rent due/);
+});
+
+
+test("rent changes freeze the final month for former tenants", () => {
+  const left = { ...tenant, ended: "2026-02-10" };
+  const oldJanuary = paid("2026-01-01", 100);
+  assert.deepEqual(missingMonths(tenant, [oldJanuary], "2026-02-20"), []);
+  assert.deepEqual(missingMonths(left, [oldJanuary], "2026-06-20"), ["2026-02-01"]);
 });
