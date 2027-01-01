@@ -1,7 +1,7 @@
 // Optional portfolio assistant. Off until both secrets are set:
 //   ANTHROPIC_API_KEY   a paid API key, billed to you
 //   ASSISTANT_EMAILS    comma-separated accounts allowed to spend it
-// Only totals are sent to the model: no names, contacts, addresses or notes.
+// Portfolio records are reduced to totals. The user's question is forwarded as typed; avoid personal data.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const appOrigin = Deno.env.get("APP_ORIGIN");
