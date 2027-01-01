@@ -7,12 +7,14 @@ export default function Form({ title, fields, initial, check, save, close }) {
   const box = useRef(null);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
-  // Start in the first field, close on Escape, and return focus afterwards.
+  // Start in the first field and return focus to the opener when dismissed.
   useEffect(() => {
     const before = document.activeElement;
     box.current.querySelector("input, select")?.focus();
     return () => before?.focus?.();
   }, []);
+
+  const dismiss = () => { if (!busy) close(); };
 
   async function submit(e) {
     e.preventDefault();
@@ -33,7 +35,7 @@ export default function Form({ title, fields, initial, check, save, close }) {
   function handleKeyDown(e) {
     if (e.key === "Escape") {
       e.preventDefault();
-      close();
+      dismiss();
       return;
     }
     if (e.key !== "Tab") return;
@@ -57,9 +59,9 @@ export default function Form({ title, fields, initial, check, save, close }) {
   }
 
   return (
-    <div className="overlay" onClick={close} onKeyDown={handleKeyDown}>
+    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) dismiss(); }} onKeyDown={handleKeyDown}>
       <form ref={box} role="dialog" aria-modal="true" aria-label={title} onSubmit={submit} onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="close" aria-label="Close" onClick={close}>×</button>
+        <button type="button" className="close" aria-label="Close" disabled={busy} onClick={dismiss}>×</button>
         <h2>{title}</h2>
         {fields.map(([k, label, type = "text", options]) => (
           <label key={k}>{label}
