@@ -7,18 +7,21 @@ export default function AuthGate({ db, children }) {
 
   useEffect(() => {
     let active = true;
-    db.auth.getSession()
-      .then(({ data, error }) => {
-        if (error) throw error;
-        if (active) setSession(data.session);
-      })
-      .catch(() => {
-        if (active) setSession(null);
-      });
+    let authEventSeen = false;
     const { data } = db.auth.onAuthStateChange((event, next) => {
+      authEventSeen = true;
       if (event === "PASSWORD_RECOVERY") setRecovering(true);
       setSession(next);
     });
+    db.auth.getSession()
+      .then(({ data: result, error }) => {
+        if (error) throw error;
+        // Do not let a slower initial read overwrite a newer auth event such as sign-out.
+        if (active && !authEventSeen) setSession(result.session);
+      })
+      .catch(() => {
+        if (active && !authEventSeen) setSession(null);
+      });
     return () => {
       active = false;
       data.subscription.unsubscribe();
