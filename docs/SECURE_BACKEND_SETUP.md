@@ -14,7 +14,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 
 ## Setup
 1. Create a Supabase project in your own account. Choose region based on users, privacy requirements and latency; review current Supabase pricing and data-processing terms before choosing a paid tier.
-2. In SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql`, then `0002_app_fields.sql`, `0003_rent_dates_and_team.sql`, `0004_restrict_functions.sql`, `0005_tenant_moves_and_indexes.sql` and `0006_move_out.sql`, on a new database.
+2. In SQL Editor, review and run `supabase/migrations/0001_initial_schema.sql`, then `0002_app_fields.sql`, `0003_rent_dates_and_team.sql`, `0004_restrict_functions.sql`, `0005_tenant_moves_and_indexes.sql`, `0006_move_out.sql` and `0007_assistant_usage_limits.sql`, on a new database.
 3. Keep **Confirm email** switched on: staff access is granted by email address, so without it anyone could sign up as an invited person. Also configure password reset, rate limits, and allowed redirect URLs in Supabase Auth. Keep signup enabled only if desired for your product; never rely on hidden UI controls as authorization.
 4. In frontend environment variables, use only the project URL and **publishable/anon client key**. Never expose service-role keys, database passwords, SMTP credentials, or payment secrets in Vite variables.
 5. Copy `.env.example` to `.env.local`, fill in both values and restart the app. Set the Auth site URL to where the app is served so email links return to it.
@@ -29,9 +29,11 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 - Choose a deployment target and configure HTTPS, CSP, security headers, secrets, rate limits and a supported Node/browser matrix.
 - Lease e-signature, reminders, payment processing and AI are intentionally not wired: each requires provider selection, legal/privacy review, secure credentials, and explicit configuration.
 - The SQL has been run on PostgreSQL 16 with stand-ins for Supabase's auth and storage schemas, not on a live Supabase project.
+- The optional AI assistant is restricted to allowlisted confirmed accounts, exact `APP_ORIGIN`, workspaces the caller can access, and 20 paid requests per user per UTC day. The daily quota is enforced atomically in Postgres; keep the API key spending cap enabled as a second guard.
 
 ## Optional AI co-pilot
 This calls a paid API, billed to the key owner, and sends portfolio totals (no names, contacts or notes) to Anthropic.
 1. `supabase functions deploy assistant`
-2. `supabase secrets set ANTHROPIC_API_KEY=... ASSISTANT_MODEL=<supported-Anthropic-model-id> ASSISTANT_EMAILS=you@example.com APP_ORIGIN=https://your-app`
+2. `supabase secrets set ANTHROPIC_API_KEY=... ASSISTANT_MODEL=<supported-Anthropic-model-id> ASSISTANT_EMAILS=you@example.com APP_ORIGIN=https://your-app` (set `APP_ORIGIN` to the exact origin, without a trailing slash).
+3. The database migration `0007_assistant_usage_limits.sql` must be applied before deploying this version of the function. It enforces 20 calls per signed-in user per UTC day; the limit is shared across workspaces.
 3. Set a spending limit on the API key.
