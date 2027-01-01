@@ -123,7 +123,7 @@ export function useCloudStore(db, user) {
     invite: (address, as) => run(() => cloud.invite(db, user.id, address, as)),
     uninvite: (id) => run(() => cloud.uninvite(db, id)),
     add: (kind, record) => run(() => cloud.addRecord(db, ws, kind, record)),
-    update: (kind, record) => run(() => cloud.updateRecord(db, ws, kind, record, data)),
+    update: (kind, record) => run(() => cloud.updateRecord(db, ws, kind, record)),
     remove: (kind, record) => run(() => {
       // Arrears can be calculated from tenancy dates even before a payment row exists.
       if (kind === "tenants" && rentState(record, data.payments).balance > 0) {
