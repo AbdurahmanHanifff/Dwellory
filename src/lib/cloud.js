@@ -112,6 +112,9 @@ export async function removeRecord(db, ws, kind, record) {
 const TYPES = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
 
 export async function attach(db, ws, kind, record, file) {
+  if (!DOCUMENT_COLUMN[kind] || !KINDS[kind]) {
+    throw new Error("Attachments are only supported for leases and expenses.");
+  }
   const ext = TYPES[file.type];
   if (!ext) throw new Error("Only PDF, JPEG and PNG files can be attached.");
   if (file.size > 10 * 1024 * 1024) throw new Error("Files must be 10 MB or smaller.");
@@ -119,7 +122,8 @@ export async function attach(db, ws, kind, record, file) {
   const storage = db.storage.from(BUCKET);
   check(await storage.upload(path, file, { contentType: file.type }));
   try {
-    check(await db.from(KINDS[kind].table).update({ [DOCUMENT_COLUMN[kind]]: path }).eq("id", record.id).eq("owner_id", ws));
+    // Require exactly one updated row; otherwise clean up the upload below.
+    check(await db.from(KINDS[kind].table).update({ [DOCUMENT_COLUMN[kind]]: path }).eq("id", record.id).eq("owner_id", ws).select("id").single());
   } catch (error) {
     // If the row update fails, do not leave an unreferenced private upload behind.
     try { await storage.remove([path]); } catch {}
