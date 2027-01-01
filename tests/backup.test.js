@@ -25,12 +25,12 @@ test("csv quotes text and defuses formulas, including whitespace-prefixed formul
 
 test("backups reject invalid occupancy, rent, expense and ledger values", () => {
   const base = {
-    properties: [{ name: "House", units: 2, occupied: 1, value: 0 }],
-    tenants: [{ name: "Tenant", rent: 100, dueDay: 28, start: "2026-01-01" }],
-    maintenance: [{ title: "Leak", cost: 0, dueDate: "2026-02-01" }],
-    expenses: [{ title: "Repair", amount: 10, date: "2026-02-01" }],
-    leases: [{ start: "2026-01-01", end: "2026-12-31", deposit: 0 }],
-    payments: [{ month: "2026-02-01", due: 100, paid: 50 }],
+    properties: [{ id: "p1", name: "House", units: 2, occupied: 1, value: 0 }],
+    tenants: [{ id: "t1", name: "Tenant", property: "p1", rent: 100, dueDay: 28, start: "2026-01-01" }],
+    maintenance: [{ id: "m1", property: "p1", title: "Leak", cost: 0, dueDate: "2026-02-01" }],
+    expenses: [{ id: "e1", property: "p1", title: "Repair", amount: 10, date: "2026-02-01" }],
+    leases: [{ id: "l1", tenant: "t1", property: "p1", start: "2026-01-01", end: "2026-12-31", deposit: 0 }],
+    payments: [{ id: "pay1", tenant: "t1", month: "2026-02-01", due: 100, paid: 50 }],
   };
   assert.equal(isValidBackup(base), true);
 
@@ -41,4 +41,22 @@ test("backups reject invalid occupancy, rent, expense and ledger values", () => 
   assert.equal(isValidBackup({ ...base, leases: [{ ...base.leases[0], end: "2025-12-31" }] }), false);
   assert.equal(isValidBackup({ ...base, payments: [{ ...base.payments[0], paid: 101 }] }), false);
   assert.equal(isValidBackup({ ...base, payments: [{ ...base.payments[0], month: "2026-02-02" }] }), false);
+});
+
+
+test("backups reject missing and cross-workspace record references", () => {
+  const good = {
+    properties: [{ id: 1, name: "House", units: 1, occupied: 1 }],
+    tenants: [{ id: 2, name: "Tenant", property: 1, rent: 100 }],
+    maintenance: [],
+    expenses: [],
+    leases: [{ id: 3, tenant: 2, property: 1, start: "2026-01-01" }],
+    payments: [{ id: 4, tenant: 2, month: "2026-02-01", due: 100, paid: 0 }],
+  };
+  assert.equal(isValidBackup(good), true);
+  assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], property: 99 }] }), false);
+  assert.equal(isValidBackup({ ...good, leases: [{ ...good.leases[0], tenant: 99 }] }), false);
+  assert.equal(isValidBackup({ ...good, payments: [{ ...good.payments[0], tenant: 99 }] }), false);
+  assert.equal(isValidBackup({ ...good, properties: [good.properties[0], good.properties[0]] }), false);
+  assert.equal(isValidBackup({ ...good, payments: [good.payments[0], { ...good.payments[0], id: 5 }] }), false);
 });
