@@ -17,6 +17,8 @@ test("only queued listings and pending media can be moderated", () => {
   assert.match(source, /\.eq\("moderation_status", "pending"\)/);
   assert.match(source, /action === "approve_listing"/);
   assert.match(source, /action === "approve_media"/);
+  assert.match(source, /action === "resolve_report"/);
+  assert.match(source, /action === "dismiss_report"/);
   assert.match(source, /createSignedUrl\(item\.object_path, 600\)/);
 });
 
