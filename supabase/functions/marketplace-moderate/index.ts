@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const appOrigin = Deno.env.get("APP_ORIGIN")?.trim();
+const appOrigin = Deno.env.get("APP_ORIGIN")?.trim() || "https://dwellory.vercel.app";
 const extraOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
   .split(",").map((value) => value.trim()).filter(Boolean);
 const allowedOrigins = new Set([appOrigin, ...extraOrigins].filter(Boolean));
