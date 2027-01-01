@@ -125,3 +125,56 @@ test("tenant move-out and undo use the atomic database operation", async () => {
     }],
   ]);
 });
+
+
+test("cloud edits and payment saves reject no-row mutations", async () => {
+  const db = fakeDb(() => ({ data: null, error: { code: "PGRST116", message: "row not found" } }));
+  const property = { id: "missing", name: "House", address: "", units: 1, occupied: 0, value: 0 };
+  await assert.rejects(
+    updateRecord(db, "ws1", "properties", property, { tenants: [], payments: [] }),
+    (error) => error?.code === "PGRST116",
+  );
+  await assert.rejects(
+    import("../src/lib/cloud.js").then(({ savePayment }) => savePayment(db, "ws1", {
+      tenant: "t1", month: "2026-01-01", due: 100, paid: 20, method: "cash",
+    })),
+    (error) => error?.code === "PGRST116",
+  );
+});
+
+test("cloud reads continue until every 1000-row page is loaded", async () => {
+  const calls = [];
+  const db = {
+    from(table) {
+      const steps = [];
+      const chain = new Proxy({}, {
+        get(_, name) {
+          if (name === "then") return (resolve) => {
+            calls.push({ table, steps: [...steps] });
+            const range = steps.find((s) => s[0] === "range");
+            if (table !== "properties") return resolve({ data: [], error: null });
+            if (range[1] === 0) {
+              return resolve({ data: Array.from({ length: 1000 }, (_, i) => ({
+                id: String(i), name: "House", address: "", unit_count: 1,
+                occupied_units: 0, estimated_value: 0,
+              })), error: null });
+            }
+            return resolve({ data: [{
+              id: "last", name: "Last house", address: "", unit_count: 1,
+              occupied_units: 0, estimated_value: 0,
+            }], error: null });
+          };
+          return (...args) => { steps.push([name, ...args]); return chain; };
+        },
+      });
+      return chain;
+    },
+  };
+  const data = await loadAll(db, "ws1");
+  assert.equal(data.properties.length, 1001);
+  const propertyPages = calls.filter((call) => call.table === "properties");
+  assert.equal(propertyPages.length, 2);
+  assert.deepEqual(propertyPages.map((call) => call.steps.find((step) => step[0] === "range").slice(1)), [
+    [0, 999], [1000, 1999],
+  ]);
+});
