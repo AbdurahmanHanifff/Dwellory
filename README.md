@@ -7,7 +7,15 @@ Dwellory also includes a property-management workspace for landlords and propert
 ## Current status
 The global marketplace is being built into the Dwellory workspace. It now has a country/currency-aware listing model, seller-owned listings, media metadata, favourites, saved searches, enquiries, reports, organization membership and server-enforced moderation in migration 0013. The new Marketplace workspace page reads published inventory and lets signed-in sellers submit listings for review.
 
-**It is not yet a live worldwide marketplace.** It requires a configured Supabase project with all migrations applied. Until a real backend is configured, the Marketplace page explains that no live inventory is connected. The separate /market/ route remains a Guyana-focused Lot & Key preview with sample listings; do not treat its demo inventory as real listings. The property-management workspace remains a separate supporting product.
+**It is not yet a live worldwide marketplace.** It requires a configured Supabase project with migrations 0001–0013 applied, the marketplace-moderate Edge Function deployed, and trusted administrator metadata configured. Until a real backend is configured, the Marketplace page explains that no live inventory is connected. The separate /market/ route remains a Guyana-focused Lot & Key preview with sample listings; do not treat its demo inventory as real listings. The property-management workspace remains a separate supporting product.
+
+## Global marketplace experience
+- Public browsing: `/marketplace/` (no account required to view published inventory).
+- Buyers can filter by country code, region, sale/rent purpose, property type and seller currency; save favourites/searches and contact sellers after signing in.
+- Sellers can submit country-aware listings and upload up to eight image/video files; submissions remain private until separately moderated.
+- Administrators with server-controlled `app_metadata.role=admin` can review listings and media after the `marketplace-moderate` Edge Function is deployed.
+- Public search uses a safe database view that omits seller IDs and masks non-exact coordinates. Listing prices remain in the original currency; price sorting is only enabled after a currency filter is selected.
+- The global marketplace is not production-live until the Supabase project, migration 0013, auth, storage and moderation function are configured and tested. There is no seeded live inventory.
 
 ## Product direction
 The delivery strategy is documented in docs/GLOBAL_MARKETPLACE_ROADMAP.md:
