@@ -60,3 +60,17 @@ test("backups reject missing and cross-workspace record references", () => {
   assert.equal(isValidBackup({ ...good, properties: [good.properties[0], good.properties[0]] }), false);
   assert.equal(isValidBackup({ ...good, payments: [good.payments[0], { ...good.payments[0], id: 5 }] }), false);
 });
+
+
+test("backup IDs cannot inject calendar lines or unbounded identifiers", () => {
+  const good = {
+    properties: [{ id: "p1", name: "House", units: 1, occupied: 1 }],
+    tenants: [{ id: "t1", name: "Tenant", property: "p1", rent: 100 }],
+    maintenance: [],
+    expenses: [],
+  };
+  assert.equal(isValidBackup(good), true);
+  assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "tenant\\r\\nBEGIN:VEVENT" }] }), false);
+  assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "tenant/one" }] }), false);
+  assert.equal(isValidBackup({ ...good, tenants: [{ ...good.tenants[0], id: "x".repeat(129) }] }), false);
+});
