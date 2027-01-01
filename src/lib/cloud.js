@@ -115,9 +115,20 @@ export async function attach(db, ws, kind, record, file) {
   if (!ext) throw new Error("Only PDF, JPEG and PNG files can be attached.");
   if (file.size > 10 * 1024 * 1024) throw new Error("Files must be 10 MB or smaller.");
   const path = `${ws}/${kind}/${record.id}/${crypto.randomUUID()}.${ext}`;
-  check(await db.storage.from(BUCKET).upload(path, file, { contentType: file.type }));
-  check(await db.from(KINDS[kind].table).update({ [DOCUMENT_COLUMN[kind]]: path }).eq("id", record.id).eq("owner_id", ws));
-  if (record.document) await db.storage.from(BUCKET).remove([record.document]);
+  const storage = db.storage.from(BUCKET);
+  check(await storage.upload(path, file, { contentType: file.type }));
+  try {
+    check(await db.from(KINDS[kind].table).update({ [DOCUMENT_COLUMN[kind]]: path }).eq("id", record.id).eq("owner_id", ws));
+  } catch (error) {
+    // If the row update fails, do not leave an unreferenced private upload behind.
+    try { await storage.remove([path]); } catch {}
+    throw error;
+  }
+  // The row now points at the new file. Old-file cleanup is best-effort so a
+  // cleanup outage does not make the user retry an already successful change.
+  if (record.document) {
+    try { await storage.remove([record.document]); } catch {}
+  }
 }
 
 export async function documentUrl(db, path) {
