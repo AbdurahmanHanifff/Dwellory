@@ -4,7 +4,7 @@ Responsive property-management web app for independent landlords and property ma
 
 ## Features
 - Properties, tenants, leases, maintenance and expenses: add, edit, delete
-- Move-out that keeps the former tenant's history and unpaid rent; installable on a phone
+- Move-out and tenant archival preserve lease/payment history and unpaid rent in both local and account modes; installable on a phone
 - Rent by due day with arrears, part payments, printable receipts and reversals
 - In-app reminders for overdue rent, ending leases and due maintenance; calendar (.ics) download
 - Per-property rent, cost and net summary; JSON backup/export and CSV downloads
@@ -18,8 +18,8 @@ With accounts only:
 
 ## Backend
 - Supabase/PostgreSQL migrations in `supabase/migrations`, with row-level security
-- `tests/db/run.sh` applies them to an empty PostgreSQL database and checks account and staff isolation; CI runs it
-- Migrations are applied to a hosted Supabase project; file upload and the co-pilot function are untested against the real services
+- `tests/db/run.sh` applies migrations to PostgreSQL 16 test stand-ins and checks account, staff, storage and assistant-quota isolation; CI runs it
+- Hosted Supabase setup, email delivery, file uploads and the paid AI co-pilot have not been verified against a live project
 
 ## Not included
 Online rent collection, automatic email/SMS reminders, e-signatures and lease drafting need providers you choose and pay for. Do not store real tenant data until the setup checks pass. JSON exports are unencrypted.
