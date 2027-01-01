@@ -30,7 +30,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
 - Add migrations rollback/recovery strategy, encrypted backups, monitoring and alerting.
 - Choose a deployment target and configure HTTPS, CSP, security headers, secrets, rate limits and a supported Node/browser matrix.
 - Lease e-signature, reminders, payment processing and AI are intentionally not wired: each requires provider selection, legal/privacy review, secure credentials, and explicit configuration.
-- The SQL has been run on PostgreSQL 16 with stand-ins for Supabase's auth and storage schemas, not on a live Supabase project. Migrations `0009` and `0010` must also be applied to an existing project before using the corresponding rent-change and move-out flows.
+- The SQL has been run on PostgreSQL 16 with stand-ins for Supabase's auth and storage schemas, not on a live Supabase project. Migrations `0009`, `0010` and `0011` must also be applied to an existing project before using the corresponding rent-change, move-out and rent-start edit flows.
 - The optional AI assistant is restricted to allowlisted confirmed accounts, exact `APP_ORIGIN`, workspaces the caller can access, and 20 paid requests per user per UTC day. The daily quota is enforced atomically in Postgres; keep the API key spending cap enabled as a second guard.
 
 ## Optional AI co-pilot
