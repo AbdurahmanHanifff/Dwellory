@@ -5,7 +5,7 @@ Responsive property-management web app for independent landlords and property ma
 ## Features
 - Properties, tenants, leases, maintenance and expenses: add, edit, delete
 - Move-out and tenant archival preserve lease/payment history and unpaid rent in both local and account modes; installable on a phone
-- Rent by due day with arrears, part payments, printable receipts and reversals
+- Rent by due day with arrears, part payments, printable receipts and payment-record corrections
 - In-app reminders for overdue rent, ending leases and due maintenance; calendar (.ics) download
 - Per-property rent, cost and net summary; JSON backup/export and CSV downloads
 - Local demo mode (default), or accounts with Supabase configured
