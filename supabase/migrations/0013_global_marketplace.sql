@@ -129,6 +129,37 @@ begin
 end;
 $$;
 
+create function public.marketplace_guard_trusted_fields() returns trigger
+language plpgsql set search_path = '' as $
+begin
+  if current_user <> 'service_role' then
+    if new.status = 'published' and old.status is distinct from new.status then
+      raise exception 'Only trusted marketplace moderation can publish listings';
+    end if;
+    if new.verification_status is distinct from old.verification_status then
+      raise exception 'Only trusted marketplace moderation can change verification status';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+create trigger marketplace_listings_trusted_fields before update on public.marketplace_listings
+for each row execute function public.marketplace_guard_trusted_fields();
+
+create function public.marketplace_guard_media_moderation() returns trigger
+language plpgsql set search_path = '' as $
+begin
+  if current_user <> 'service_role' and new.moderation_status is distinct from old.moderation_status then
+    raise exception 'Only trusted marketplace moderation can approve listing media';
+  end if;
+  return new;
+end;
+$;
+
+create trigger marketplace_media_trusted_fields before update on public.marketplace_listing_media
+for each row execute function public.marketplace_guard_media_moderation();
+
 create trigger marketplace_organizations_updated_at before update on public.marketplace_organizations
 for each row execute function public.marketplace_set_updated_at();
 create trigger marketplace_listings_updated_at before update on public.marketplace_listings
@@ -163,7 +194,7 @@ create policy marketplace_listings_seller_insert on public.marketplace_listings
 for insert to authenticated with check (seller_id=(select auth.uid()) and status in ('draft','pending_review'));
 create policy marketplace_listings_seller_update on public.marketplace_listings
 for update to authenticated using (seller_id=(select auth.uid()))
-with check (seller_id=(select auth.uid()) and status in ('draft','pending_review','archived','sold','rented'));
+with check (seller_id=(select auth.uid()) and status in ('draft','pending_review','published','archived','sold','rented'));
 create policy marketplace_listings_seller_delete on public.marketplace_listings
 for delete to authenticated using (seller_id=(select auth.uid()));
 
@@ -201,18 +232,23 @@ for select to authenticated using (reporter_id=(select auth.uid()));
 -- Listing images are publicly readable only after upload approval; object writes are scoped
 -- to a seller-owned listing folder: <seller UUID>/<listing UUID>/<random filename>.
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-values ('dwellory-listing-media','dwellory-listing-media',true,20971520,
+values ('dwellory-listing-media','dwellory-listing-media',false,20971520,
   array['image/jpeg','image/png','image/webp','video/mp4'])
-on conflict (id) do update set public=true,file_size_limit=20971520,allowed_mime_types=excluded.allowed_mime_types;
+on conflict (id) do update set public=false,file_size_limit=20971520,allowed_mime_types=excluded.allowed_mime_types;
 
-create policy marketplace_media_object_public_read on storage.objects
-for select to anon,authenticated using (
+create policy marketplace_media_object_approved_read on storage.objects
+for select to authenticated using (
   bucket_id='dwellory-listing-media'
   and exists (
     select 1 from public.marketplace_listing_media m
     join public.marketplace_listings l on l.id=m.listing_id
     where m.object_path=name and m.moderation_status='approved' and l.status='published'
   )
+);
+create policy marketplace_media_object_seller_read on storage.objects
+for select to authenticated using (
+  bucket_id='dwellory-listing-media'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
 );
 create policy marketplace_media_object_insert on storage.objects
 for insert to authenticated with check (
