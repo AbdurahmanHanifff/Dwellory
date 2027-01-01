@@ -74,3 +74,27 @@ test("failed attachment metadata update cleans up the newly uploaded file", asyn
   assert.equal(removed.length, 1);
   assert.match(removed[0], /^ws1\/leases\/lease-1\/[0-9a-f-]+\.pdf$/);
 });
+
+
+test("unsupported attachment types are rejected before storage is touched", async () => {
+  const db = { storage: { from: () => { throw new Error("storage should not be called"); } } };
+  await assert.rejects(
+    attach(db, "ws1", "properties", { id: "p1" }, { type: "application/pdf", size: 100 }),
+    /only supported for leases and expenses/i,
+  );
+});
+
+test("a successful upload is removed when no matching record was updated", async () => {
+  const removed = [];
+  const db = fakeDb(() => ({ data: null, error: { code: "PGRST116", message: "row not found" } }));
+  db.storage = { from: () => ({
+    upload: async () => ({ data: {}, error: null }),
+    remove: async (paths) => { removed.push(...paths); return { data: [], error: null }; },
+  }) };
+  await assert.rejects(
+    attach(db, "ws1", "leases", { id: "missing-lease" }, { type: "application/pdf", size: 100 }),
+    (error) => error?.code === "PGRST116",
+  );
+  assert.equal(removed.length, 1);
+  assert.match(removed[0], /^ws1\\/leases\\/missing-lease\\/[0-9a-f-]+\\.pdf$/);
+});
