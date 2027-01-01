@@ -1,5 +1,6 @@
 // Supabase data access. The client is passed in so this can be tested without a project.
 // `ws` is the id of the workspace owner whose records are being worked on.
+import { localDate } from "./dates.js";
 import { missingMonths } from "./ledger.js";
 
 const num = Number;
@@ -13,7 +14,7 @@ export const KINDS = {
   },
   tenants: {
     table: "tenants",
-    from: (r) => ({ id: r.id, name: r.full_name, property: r.property_id, unit: r.unit_label, rent: num(r.monthly_rent), dueDay: r.rent_due_day, start: r.rent_start, email: r.email || "", phone: r.phone || "" }),
+    from: (r) => ({ id: r.id, name: r.full_name, property: r.property_id, unit: r.unit_label, rent: num(r.monthly_rent), dueDay: r.rent_due_day, start: r.rent_start, email: r.email || "", phone: r.phone || "", ended: r.tenancy_status === "ended" ? r.ended_on || "" : "" }),
     to: (t) => ({ full_name: text(t.name), property_id: t.property, unit_label: text(t.unit), monthly_rent: t.rent, rent_due_day: t.dueDay, rent_start: t.start, email: text(t.email) || null, phone: text(t.phone) || null }),
   },
   leases: {
@@ -61,7 +62,6 @@ export async function loadAll(db, ws) {
   const entries = await Promise.all(Object.entries(KINDS).map(async ([kind, { table, from }]) => {
     const rows = await readAll(() => {
       let q = db.from(table).select("*").eq("owner_id", ws);
-      if (kind === "tenants") q = q.neq("tenancy_status", "ended");
       if (kind === "maintenance") q = q.neq("status", "cancelled");
       return q.order("created_at", { ascending: false }).order("id");
     });
@@ -87,6 +87,11 @@ export async function updateRecord(db, ws, kind, record, data) {
   check(await db.from(table).update(to(record)).eq("id", record.id).eq("owner_id", ws));
 }
 
+export async function moveOut(db, ws, tenant, date) {
+  check(await db.from("tenants").update({ tenancy_status: date ? "ended" : "active", ended_on: date || null }).eq("id", tenant.id).eq("owner_id", ws));
+  if (date) check(await db.from("leases").update({ status: "terminated" }).eq("tenant_id", tenant.id).eq("owner_id", ws).eq("status", "active"));
+}
+
 export async function savePayment(db, ws, payment) {
   check(await db.from("rent_payments").upsert({ ...KINDS.payments.to(payment), owner_id: ws }, { onConflict: "tenant_id,period_month" }));
 }
@@ -97,7 +102,7 @@ export async function removeRecord(db, ws, kind, record) {
   if (error) {
     // A tenant with history is ended rather than deleted, so the ledger is kept.
     if (kind !== "tenants" || error.code !== "23503") throw error;
-    check(await db.from(table).update({ tenancy_status: "ended" }).eq("id", record.id).eq("owner_id", ws));
+    check(await db.from(table).update({ tenancy_status: "ended", ended_on: localDate() }).eq("id", record.id).eq("owner_id", ws));
     return;
   }
   if (record.document) await db.storage.from(BUCKET).remove([record.document]);

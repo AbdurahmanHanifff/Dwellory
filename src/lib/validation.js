@@ -5,7 +5,7 @@ const date = (v) => text(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
 // Fields the screens depend on. Anything else may be absent in older backups.
 const SHAPES = {
   properties: (p) => text(p.name) && number(p.units) && number(p.occupied),
-  tenants: (t) => text(t.name) && number(t.rent) && (t.start === undefined || date(t.start)),
+  tenants: (t) => text(t.name) && number(t.rent) && (t.start === undefined || date(t.start)) && (!t.ended || date(t.ended)),
   maintenance: (m) => text(m.title),
   expenses: (e) => text(e.title) && number(e.amount),
   leases: (l) => date(l.start) && (!l.end || date(l.end)),
@@ -57,6 +57,13 @@ export function validateLease({ tenant, start, end, deposit }, tenants) {
   if (!start) return "Lease start date is required.";
   if (end && end < start) return "Lease end cannot be before the start.";
   if (!Number.isFinite(Number(deposit)) || Number(deposit) < 0) return "Deposit cannot be negative.";
+  return "";
+}
+
+export function validateMoveOut(date, start, today) {
+  if (!date) return "Move-out date is required.";
+  if (date < start) return "Move-out cannot be before the rent started.";
+  if (date > today) return "Record the move-out on or after the day it happens.";
   return "";
 }
 

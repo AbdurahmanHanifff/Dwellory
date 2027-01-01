@@ -4,6 +4,7 @@ Responsive property-management web app for independent landlords and property ma
 
 ## Features
 - Properties, tenants, leases, maintenance and expenses: add, edit, delete
+- Move-out that keeps the former tenant's history and unpaid rent; installable on a phone
 - Rent by due day with arrears, part payments, printable receipts and reversals
 - In-app reminders for overdue rent, ending leases and due maintenance; calendar (.ics) download
 - Per-property rent, cost and net summary; JSON backup/export and CSV downloads

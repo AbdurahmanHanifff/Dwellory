@@ -29,7 +29,10 @@ test("every load is limited to the chosen workspace", async () => {
 test("a tenant with history is ended instead of deleted", async () => {
   const db = fakeDb((_, steps) => (steps[0][0] === "delete" ? { error: { code: "23503" } } : { data: null }));
   await removeRecord(db, "ws1", "tenants", { id: "t1" });
-  assert.deepEqual(db.calls[1].steps[0], ["update", { tenancy_status: "ended" }]);
+  const [method, change] = db.calls[1].steps[0];
+  assert.equal(method, "update");
+  assert.equal(change.tenancy_status, "ended");
+  assert.match(change.ended_on, /^\d{4}-\d{2}-\d{2}$/);
 });
 
 test("raising rent keeps the old amount for past unrecorded months", async () => {

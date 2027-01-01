@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles } from "lucide-react";
-import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment } from "./lib/validation.js";
+import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles, LogOut } from "lucide-react";
+import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment, validateMoveOut } from "./lib/validation.js";
 import { localDate } from "./lib/dates.js";
 import { calendar, monthRecord, monthsBetween, reminders, rentState } from "./lib/ledger.js";
 import { printReceipt } from "./lib/receipt.js";
@@ -40,6 +40,8 @@ export default function App({ store, email, signOut }) {
   const tenantName = (id) => byId(d.tenants, id)?.name || "Former tenant";
   const sum = (list, fn) => list.reduce((s, x) => s + fn(x), 0);
   const states = new Map(d.tenants.map((t) => [t.id, rentState(t, d.payments, today)]));
+  const current = d.tenants.filter((t) => !t.ended);
+  const former = d.tenants.filter((t) => t.ended);
   const billable = d.tenants.filter((t) => states.get(t.id).status !== "Not started");
   const expected = sum(billable, (t) => states.get(t.id).due);
   const got = sum(billable, (t) => states.get(t.id).paid);
@@ -49,7 +51,7 @@ export default function App({ store, email, signOut }) {
   const spent = sum(d.expenses, (e) => e.amount);
   const alerts = reminders(d, today);
   const propertyOptions = d.properties.map((p) => [p.id, p.name]);
-  const tenantOptions = d.tenants.map((t) => [t.id, t.name]);
+  const tenantOptions = [...current, ...former].map((t) => [t.id, t.ended ? `${t.name} (moved out)` : t.name]);
   // Select values are strings; hand back the record's own id type (number or UUID).
   const realId = (list, id) => byId(list, id)?.id ?? "";
 
@@ -68,7 +70,7 @@ export default function App({ store, email, signOut }) {
     },
     leases: {
       fields: [["tenant", "Tenant", "select", tenantOptions], ["start", "Start", "date"], ["end", "End", "date"], ["deposit", "Deposit GYD", "number"], ["status", "Status", "select", LEASE_STATUSES], ["notes", "Notes"]],
-      blank: { tenant: d.tenants[0]?.id ?? "", start: today, end: "", deposit: 0, status: "active", notes: "" },
+      blank: { tenant: current[0]?.id ?? "", start: today, end: "", deposit: 0, status: "active", notes: "" },
       check: (f) => validateLease(f, d.tenants),
       clean: (f) => ({ ...f, tenant: realId(d.tenants, f.tenant), property: byId(d.tenants, f.tenant).property, deposit: +f.deposit }),
     },
@@ -111,7 +113,7 @@ export default function App({ store, email, signOut }) {
 
   function pay(t) {
     if (t.start > today) return alert(`Rent for ${t.name} starts on ${t.start}. Record payments from that date.`);
-    const months = monthsBetween(t.start, today).filter((m) => { const r = monthRecord(t, d.payments, m); return r.paid < r.due; });
+    const months = monthsBetween(t.start, t.ended || today).filter((m) => { const r = monthRecord(t, d.payments, m); return r.paid < r.due; });
     if (!months.length) return alert("Nothing is owed by this tenant.");
     const first = monthRecord(t, d.payments, months[0]);
     setForm({
@@ -123,6 +125,16 @@ export default function App({ store, email, signOut }) {
         const r = monthRecord(t, d.payments, f.month);
         return store.savePayment({ id: r.row?.id, tenant: t.id, month: f.month, due: r.due, paid: Math.round((r.paid + +f.amount) * 100) / 100, method: f.method, reference: f.reference, paidOn: f.paidOn });
       },
+    });
+  }
+
+  function leave(t) {
+    setForm({
+      title: `Move out ${t.name}`,
+      fields: [["date", "Move-out date", "date"]],
+      initial: { date: today },
+      check: (f) => validateMoveOut(f.date, t.start, today),
+      save: (f) => store.moveOut(t, f.date),
     });
   }
 
@@ -158,10 +170,15 @@ export default function App({ store, email, signOut }) {
               <tr key={t.id}>
                 <td>{t.name}<small>{[t.phone, t.email].filter(Boolean).join(" · ")}</small></td>
                 <td>{prop(t.property)} · {t.unit}</td>
-                <td>{cash(t.rent)}<small>due day {t.dueDay}</small></td>
+                <td>{cash(t.rent)}<small>{t.ended ? `left ${t.ended}` : `due day ${t.dueDay}`}</small></td>
                 <td><span className={"status " + s.status.replace(" ", "")}>{s.status}</span></td>
                 <td>{cash(s.balance)}</td>
-                <td>{canWrite && <button onClick={() => pay(t)}>Record payment</button>}{actions("tenants", t)}</td>
+                <td>
+                  {canWrite && (!t.ended || s.balance > 0) && <button onClick={() => pay(t)}>Record payment</button>}
+                  {canWrite && !t.ended && t.start <= today && <button aria-label="Move out" title="Move out" onClick={() => leave(t)}><LogOut size={13} /></button>}
+                  {!t.ended && actions("tenants", t)}
+                  {canWrite && t.ended && <button onClick={() => { if (confirm(`Undo the move-out for ${t.name}? Check their lease status afterwards.`)) store.moveOut(t, ""); }}>Undo move-out</button>}
+                </td>
               </tr>
             );
           })}
@@ -257,7 +274,7 @@ export default function App({ store, email, signOut }) {
               </section>
             )}
             <section className="panel"><h3>Properties <button onClick={() => setPage("Properties")}>View →</button></h3>{properties}{nothing(d.properties, "No properties yet.")}</section>
-            <section className="panel"><h3>Tenant payment status <button onClick={() => setPage("Tenants")}>All tenants →</button></h3>{tenantTable(d.tenants)}</section>
+            <section className="panel"><h3>Tenant payment status <button onClick={() => setPage("Tenants")}>All tenants →</button></h3>{tenantTable(current)}</section>
             <section className="panel"><h3>Maintenance <button onClick={() => setPage("Maintenance")}>Manage →</button></h3>{jobs}{nothing(d.maintenance, "No requests.")}</section>
           </>}
 
@@ -266,7 +283,11 @@ export default function App({ store, email, signOut }) {
             <section className="panel">
               <h3>Tenants {addButton("tenants")}</h3>
               <input placeholder="Search tenant" value={q} onChange={(e) => setQ(e.target.value)} />
-              {tenantTable(d.tenants.filter((t) => (t.name + prop(t.property)).toLowerCase().includes(q.toLowerCase())))}
+              {tenantTable(current.filter((t) => (t.name + prop(t.property)).toLowerCase().includes(q.toLowerCase())))}
+              {former.length > 0 && <>
+                <h3>Former tenants</h3>
+                {tenantTable(former.filter((t) => (t.name + prop(t.property)).toLowerCase().includes(q.toLowerCase())))}
+              </>}
             </section>
           )}
           {page === "Leases" && (
@@ -280,7 +301,7 @@ export default function App({ store, email, signOut }) {
             </section>
           )}
           {page === "Rent & finances" && <>
-            <section className="panel"><h3>Rent this month</h3>{tenantTable(d.tenants)}</section>
+            <section className="panel"><h3>Rent this month</h3>{tenantTable(d.tenants.filter((t) => !t.ended || states.get(t.id).balance > 0))}</section>
             <section className="panel">
               <h3>Payments received</h3>
               {d.payments.filter((p) => p.paid > 0).sort((a, b) => String(b.paidOn || "").localeCompare(String(a.paidOn || ""))).map((p) => (
@@ -305,7 +326,7 @@ export default function App({ store, email, signOut }) {
                 return <p key={p.id}>{p.name} · rent {cash(income)} · costs {cash(costs)} · <strong>net {cash(income - costs)}</strong></p>;
               })}
               <p>General expenses: {cash(sum(d.expenses.filter((e) => !e.property), (e) => e.amount))}</p>
-              <p>Rent from removed tenants is not included. If a repair is both a maintenance cost and an expense, it counts twice.</p>
+              <p>If a repair is both a maintenance cost and an expense, it counts twice.</p>
               <button className="add" onClick={() => save(`dwellory-backup-${today}.json`, "application/json", JSON.stringify(d, null, 2))}>Download JSON {cloud ? "export" : "backup"}</button>
               <button className="add" onClick={() => save(`dwellory-payments-${today}.csv`, "text/csv", toCsv([["Tenant", "Property", "Month", "Due", "Paid", "Method", "Reference", "Date paid"], ...d.payments.map((p) => [tenantName(p.tenant), byId(d.tenants, p.tenant) ? prop(byId(d.tenants, p.tenant).property) : "", p.month.slice(0, 7), p.due, p.paid, label(METHODS, p.method), p.reference, p.paidOn])]))}>Download payments (CSV)</button>
               <button className="add" onClick={() => save(`dwellory-expenses-${today}.csv`, "text/csv", toCsv([["Date", "Expense", "Category", "Property", "Amount"], ...d.expenses.map((e) => [e.date, e.title, label(CATEGORIES, e.category), e.property ? prop(e.property) : "General", e.amount])]))}>Download expenses (CSV)</button>
