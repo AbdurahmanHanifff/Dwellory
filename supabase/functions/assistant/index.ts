@@ -33,10 +33,20 @@ Deno.serve(async (req) => {
   const { question, workspace } = body ?? {};
   if (!body || typeof question !== "string" || !question.trim() || question.length > 1000 || typeof workspace !== "string" || workspace.length > 64) return reply({ error: "Ask a question of up to 1000 characters." }, 400);
 
+  // Supabase/PostgREST caps a response page. Read every page so portfolio
+  // totals do not silently ignore records after the first 1,000.
   const read = async (table: string, columns: string) => {
-    const { data, error } = await db.from(table).select(columns).eq("owner_id", workspace).limit(1000);
-    if (error) throw error;
-    return data as unknown as Record<string, any>[];
+    const rows: Record<string, any>[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await db.from(table).select(columns)
+        .eq("owner_id", workspace)
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = (data ?? []) as unknown as Record<string, any>[];
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
   };
   try {
     const month = `${new Date().toISOString().slice(0, 7)}-01`;
