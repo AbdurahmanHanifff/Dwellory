@@ -25,7 +25,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 insert into properties (id, name, unit_count, occupied_units) values ('10000000-0000-0000-0000-000000000001', 'A house', 2, 1);
 insert into tenants (id, property_id, unit_label, full_name, monthly_rent) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '1', 'A tenant', 100);
 insert into rent_payments (tenant_id, period_month, amount_due) values ('20000000-0000-0000-0000-000000000001', '2026-01-01', 100);
-insert into leases (tenant_id, property_id, start_date) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '2026-01-01');
+insert into leases (tenant_id, property_id, start_date, status) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '2026-01-01', 'active');
 insert into maintenance_requests (property_id, title) values ('10000000-0000-0000-0000-000000000001', 'Leak');
 insert into expenses (description, amount) values ('Paint', 5);
 insert into storage.objects (bucket_id, name) values ('dwellory-private-docs', '00000000-0000-0000-0000-00000000000a/lease.pdf');
