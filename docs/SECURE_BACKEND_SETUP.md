@@ -36,4 +36,4 @@ This calls a paid API, billed to the key owner, and sends portfolio totals (no n
 1. `supabase functions deploy assistant`
 2. `supabase secrets set ANTHROPIC_API_KEY=... ASSISTANT_MODEL=<supported-Anthropic-model-id> ASSISTANT_EMAILS=you@example.com APP_ORIGIN=https://your-app` (set `APP_ORIGIN` to the exact origin, without a trailing slash).
 3. The database migration `0007_assistant_usage_limits.sql` must be applied before deploying this version of the function. It enforces 20 calls per signed-in user per UTC day; the limit is shared across workspaces.
-3. Set a spending limit on the API key.
+4. Set a spending limit on the API key.
