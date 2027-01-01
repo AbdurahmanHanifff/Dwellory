@@ -252,6 +252,8 @@ select expect_error($$insert into marketplace_listings(seller_id,country_code,pu
 select expect_error($$update marketplace_listings set status = 'published', published_at = now() where id = '30000000-0000-0000-0000-000000000001'$$);
 select expect_error($$insert into marketplace_listings(seller_id,country_code,purpose,property_type,title,price_amount,currency_code,status,published_at) values ('00000000-0000-0000-0000-00000000000a','GY','sale','house','Unreviewed public listing',1,'GYD','published',now())$$);
 select expect_count('select count(*) from marketplace_favorites',1);
+select expect_error($insert into marketplace_organizations(owner_id,name,country_code,verification_status)
+values ('00000000-0000-0000-0000-00000000000a','Self Verified Agency','GY','verified')$);
 insert into marketplace_organizations(id,owner_id,name,country_code)
 values ('40000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','Test Realty','GY');
 select expect_error($$update marketplace_organizations set verification_status = 'verified' where id = '40000000-0000-0000-0000-000000000001'$$);
