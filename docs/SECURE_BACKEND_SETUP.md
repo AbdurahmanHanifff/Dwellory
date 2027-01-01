@@ -37,7 +37,7 @@ The app connects to Supabase when the two `VITE_` variables are set, and otherwi
    where id = '<trusted-admin-user-uuid>';
    ```
    The moderation function checks the signed-in user's server-controlled `app_metadata.role` and confirmed email before using its server-side key. Do not expose or share the service-role key.
-4. Set `APP_ORIGIN` to the exact deployed app origin for the function. Add additional exact origins to `APP_ALLOWED_ORIGINS` only when required. The moderation queue is available only to accounts with the server-controlled admin role.
+4. For a strict browser-origin allowlist, set `APP_ORIGIN` to the exact deployed app origin and add any additional exact origins to `APP_ALLOWED_ORIGINS`. If no origins are configured, the function uses wildcard CORS but still requires a confirmed administrator JWT and checks the server-controlled `app_metadata.role`. The moderation queue is available only to those administrator accounts.
 5. Review every listing and every media item separately. Publishing a listing does not verify ownership, title, zoning, boundaries, or legal status. Media remains private until approved; approved public media is delivered with short-lived signed URLs. No automatic ownership verification or transaction service is implied.
 
 ## Before production
