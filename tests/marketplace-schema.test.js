@@ -21,9 +21,8 @@ test("public listing projection hides seller identifiers and exact coordinates",
   const viewEnd = sql.indexOf(";", viewStart);
   const view = viewStart >= 0 && viewEnd >= 0 ? sql.slice(viewStart, viewEnd) : "";
   assert.ok(view, "public listing projection must exist");
-  assert.doesNotMatch(view, /seller_id/);
-  assert.match(view, /case when location_precision='exact' then location_lat else null end/);
-  assert.match(view, /case when location_precision='exact' then location_lng else null end/);
+  assert.match(view, /security_invoker=true/);
+  assert.doesNotMatch(view, /seller_id|location_lat|location_lng|address_display/);
   assert.ok(sql.includes("grant select on public.marketplace_public_listings"));
 });
 test("public media projection omits seller identifiers and excludes unapproved or expired media", () => {
@@ -32,6 +31,7 @@ test("public media projection omits seller identifiers and excludes unapproved o
   const view = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
   assert.ok(view, "public media projection must exist");
   const projection = view.slice(0, view.indexOf("from public.marketplace_listing_media"));
+  assert.match(view, /security_invoker=true/);
   assert.doesNotMatch(projection, /seller_id|moderation_status/);
   assert.match(view, /m.moderation_status='approved'/);
   assert.match(view, /l.status='published'/);
