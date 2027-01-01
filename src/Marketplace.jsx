@@ -194,10 +194,10 @@ export default function Marketplace() {
     event.preventDefault();
     if (!user) { setShowAuth(true); return; }
     const title=clean(form.title), price=Number(form.price_amount);
-    const lat=form.location_lat===""?null:Number(form.location_lat), lng=form.location_lng===""?null:Number(form.location_lng);
+    const lat=form.location_lat===""?null:Number(form.location_lat), lng=form.location_lng===""?null:Number(form.location_lng);\n    const land=form.land_area===""?null:Number(form.land_area), floor=form.floor_area===""?null:Number(form.floor_area);
     if (files.length>8 || files.some(x=>x.size>20*1024*1024 || !["image/jpeg","image/png","image/webp","video/mp4"].includes(x.type))) { setNotice("Choose up to 8 JPG, PNG, WebP or MP4 files, each no larger than 20 MB."); return; }
-    if (title.length<8 || !Number.isFinite(price) || price<=0 || !/^[A-Z]{2}$/.test(form.country_code) || !/^[A-Z]{3}$/.test(form.currency_code) || (lat===null)!==(lng===null) || (lat!==null&&(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lng)||lng < -180||lng>180)) || (form.location_precision==="exact"&&lat===null) || (form.land_area!==""&&!form.land_area_unit) || (form.floor_area!==""&&!form.floor_area_unit)) {
-      setNotice("Enter a title of at least 8 characters, a valid country and currency code, and a price greater than zero."); return;
+    if (title.length<8 || !Number.isFinite(price) || price<=0 || !/^[A-Z]{2}$/.test(form.country_code) || !/^[A-Z]{3}$/.test(form.currency_code) || (lat===null)!==(lng===null) || (lat!==null&&(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lng)||lng < -180||lng>180)) || (form.location_precision==="exact"&&lat===null) || (form.land_area!==""&&(!form.land_area_unit||!Number.isFinite(land)||land<=0)) || (form.floor_area!==""&&(!form.floor_area_unit||!Number.isFinite(floor)||floor<=0))) {
+      setNotice("Check the title, ISO country and currency codes, price, area units and location coordinates."); return;
     }
     setBusy(true); setNotice("");
     try {
@@ -206,8 +206,8 @@ export default function Marketplace() {
         purpose:form.purpose,property_type:form.property_type,title,description:String(form.description).slice(0,12000),
         price_amount:price,currency_code:form.currency_code,price_period:form.price_period,
         bedrooms:form.bedrooms===""?null:Number(form.bedrooms),bathrooms:form.bathrooms===""?null:Number(form.bathrooms),
-        land_area:form.land_area===""?null:Number(form.land_area),land_area_unit:form.land_area?form.land_area_unit:null,
-        floor_area:form.floor_area===""?null:Number(form.floor_area),floor_area_unit:form.floor_area?form.floor_area_unit:null,
+        land_area:land,land_area_unit:form.land_area?form.land_area_unit:null,
+        floor_area:floor,floor_area_unit:form.floor_area?form.floor_area_unit:null,
         status:"pending_review",verification_status:"unverified"
       };
       const {data:created,error:e}=await supabase.from("marketplace_listings").insert(row).select("id").single();
@@ -228,7 +228,7 @@ export default function Marketplace() {
         await supabase.from("marketplace_listings").delete().eq("id",created.id).eq("seller_id",user.id);
         throw uploadError;
       }
-      setShowForm(false); setFiles([]); setForm({...form,title:"",description:"",price_amount:"",region:"",locality:""});
+      setShowForm(false); setFiles([]); setForm({...form,title:"",description:"",price_amount:"",region:"",locality:"",address_display:"",location_precision:"approximate",location_lat:"",location_lng:"",bedrooms:"",bathrooms:"",land_area:"",land_area_unit:"",floor_area:"",floor_area_unit:""});
       setNotice("Your listing was submitted for review. It will appear publicly after moderation.");
     } catch(e) { setNotice(e.message||"Could not submit listing."); }
     finally { setBusy(false); }
