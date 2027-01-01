@@ -32,3 +32,4 @@
 .marketplace-seller-panel{background:#fff;border:1px solid #dfe8de;border-radius:11px;padding:16px;margin:18px 0;color:#33483a}
 .marketplace-seller-panel h3{font:700 13px Manrope,sans-serif;margin:18px 0 9px}
 .marketplace-seller-panel .marketplace-review-row p{white-space:pre-wrap}
+.marketplace-report-form{border-top:1px solid #e7eee4;margin-top:14px;padding-top:8px}.marketplace-report-form label{display:block;font-size:10px;font-weight:700;margin:12px 0}.marketplace-report-form select,.marketplace-report-form textarea{display:block;width:100%;margin-top:6px;border:1px solid #dfe8de;border-radius:7px;padding:10px;font:inherit;color:#31483a;background:#fff}.marketplace-report-form textarea{resize:vertical}
