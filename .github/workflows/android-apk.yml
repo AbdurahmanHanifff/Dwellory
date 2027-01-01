@@ -5,7 +5,7 @@ on:
     branches: [development]
     paths: ['src/**', 'public/**', 'android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android-apk.yml']
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: android-apk
   cancel-in-progress: true
@@ -15,7 +15,7 @@ jobs:
     env:
       # Browser-safe public values, the same ones the website ships.
       VITE_SUPABASE_URL: https://bryqzxyfkfqgzzhordxq.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_aO_uS95PXlYWy_7-d3lDOQ_Uz60sgnP
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_aO_uS95PXlYWy-7-d3LOQ_Uz60sgnP
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,11 +32,28 @@ jobs:
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
-      - name: Publish the APK under Releases
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dwellory-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-test-release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dwellory-apk
+      - name: Publish prerelease APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk Dwellory.apk
+          mv app-release.apk Dwellory.apk
           {
             echo "Android test build. Download Dwellory.apk under Assets and open it on your phone."
             echo
