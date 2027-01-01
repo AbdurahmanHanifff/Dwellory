@@ -5,7 +5,7 @@ import { calendar, monthsBetween, normalize, reminders, rentState } from "../src
 import { receiptHtml } from "../src/lib/receipt.js";
 import { validatePayment } from "../src/lib/validation.js";
 
-const tenant = { id: 1, name: "A, B", rent: 100, dueDay: 5, start: "2026-01-15" };
+const tenant = { id: 1, name: "A, B", rent: 100, dueDay: 5, start: "2026-01-01" };
 const paid = (month, amount) => ({ tenant: 1, month, due: 100, paid: amount });
 
 test("dates use the local calendar day", () => {
