@@ -33,7 +33,7 @@ export default function Marketplace() {
   const [form,setForm] = useState({title:"",country_code:"GY",region:"",locality:"",purpose:"sale",property_type:"house",price_amount:"",currency_code:"GYD",price_period:"total",bedrooms:"",bathrooms:"",land_area:"",land_area_unit:"sqft",description:""});
   const [message,setMessage] = useState("");
   const [files,setFiles] = useState([]);
-  const [moderation,setModeration] = useState({listings:[],media:[]});
+  const [moderation,setModeration] = useState({listings:[],media:[],reports:[]});
   const [showModeration,setShowModeration] = useState(false);
   const [showSeller,setShowSeller] = useState(false);
   const [sellerListings,setSellerListings] = useState([]);
@@ -41,6 +41,9 @@ export default function Marketplace() {
   const [sellerLoading,setSellerLoading] = useState(false);
   const [moderationLoading,setModerationLoading] = useState(false);
   const [showAuth,setShowAuth] = useState(false);
+  const [showReport,setShowReport] = useState(false);
+  const [reportReason,setReportReason] = useState("fraud");
+  const [reportDetails,setReportDetails] = useState("");
   const [authMode,setAuthMode] = useState("in");
   const [authEmail,setAuthEmail] = useState("");
   const [authPassword,setAuthPassword] = useState("");
@@ -137,7 +140,7 @@ export default function Marketplace() {
   };
 
   const loadModerationQueue = useCallback(async () => {
-    if (!supabase || !isAdmin) { setModeration({listings:[],media:[]}); return; }
+    if (!supabase || !isAdmin) { setModeration({listings:[],media:[],reports:[]}); return; }
     setModerationLoading(true);
     const {data,error:e}=await supabase.functions.invoke("marketplace-moderate",{body:{action:"list_queue"}});
     if(e) setNotice(e.message||"Could not load moderation queue.");
@@ -149,7 +152,7 @@ export default function Marketplace() {
 
   const moderate = async (action,id,kind) => {
     setBusy(true);
-    const body=kind==="listing"?{action,listingId:id}:{action,mediaId:id};
+    const body=kind==="listing"?{action,listingId:id}:kind==="media"?{action,mediaId:id}:{action,reportId:id};
     const {error:e}=await supabase.functions.invoke("marketplace-moderate",{body});
     if(e) setNotice(e.message||"Moderation action failed.");
     else { setNotice("Moderation action completed."); await loadModerationQueue(); await load(); }
@@ -247,6 +250,21 @@ export default function Marketplace() {
     finally { setBusy(false); }
   };
 
+  const submitReport = async (event) => {
+    event.preventDefault();
+    if (!user) { setShowAuth(true); return; }
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const {error:e}=await supabase.from("marketplace_reports").insert({
+        listing_id:selected.id,reporter_id:user.id,reason:reportReason,details:reportDetails.trim().slice(0,2000),status:"open"
+      });
+      if(e) throw e;
+      setShowReport(false); setReportDetails(""); setNotice("Thank you. Your report has been sent to marketplace moderation.");
+    } catch(e) { setNotice(e.message||"Could not submit report."); }
+    finally { setBusy(false); }
+  };
+
   const sendEnquiry = async () => {
     if (!user) { setShowAuth(true); return; }
     if (!selected || message.trim().length<10) { setNotice("Write a message of at least 10 characters."); return; }
@@ -316,6 +334,9 @@ export default function Marketplace() {
         <h3>Media awaiting review ({moderation.media.length})</h3>
         {!moderation.media.length&&<p>No media awaiting review.</p>}
         <div className="marketplace-review-media">{moderation.media.map(x=><div key={x.id}>{x.signed_url&&x.media_type==="image"?<img src={x.signed_url} alt={x.alt_text||"Submitted listing media"}/>:<span>{x.media_type==="video"?"Video upload":"Media preview unavailable"}</span>}<small>{x.alt_text||x.object_path.split("/").pop()}</small><div className="marketplace-review-actions"><button disabled={busy} onClick={()=>moderate("approve_media",x.id,"media")}>Approve</button><button disabled={busy} onClick={()=>moderate("reject_media",x.id,"media")}>Reject</button></div></div>)}</div>
+        <h3>Open reports ({(moderation.reports||[]).length})</h3>
+        {!(moderation.reports||[]).length&&<p>No open reports.</p>}
+        {(moderation.reports||[]).map(x=><div className="marketplace-review-row" key={x.id}><div><b>{x.reason.replace(/_/g," ")}</b><small>Listing {x.listing_id} · {new Date(x.created_at).toLocaleString()}</small><p>{x.details||"No additional details."}</p></div><div className="marketplace-review-actions"><button disabled={busy} onClick={()=>moderate("resolve_report",x.id,"report")}>Resolve</button><button disabled={busy} onClick={()=>moderate("dismiss_report",x.id,"report")}>Dismiss</button></div></div>)}
       </>}
     </section>}
     {notice && <div className="marketplace-notice" role="status">{notice}<button aria-label="Dismiss" onClick={()=>setNotice("")}><X size={14}/></button></div>}
@@ -331,7 +352,9 @@ export default function Marketplace() {
         </div>
       </article>)}</div>}
     </div>}
-    {selected && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Property details"><div className="marketplace-dialog"><button className="marketplace-close" onClick={()=>setSelected(null)} aria-label="Close"><X/></button><div className="marketplace-detail-cover">{selected.cover?<img src={selected.cover} alt="Property cover"/>:<Globe2 size={40}/>}</div><div className="marketplace-card-location">{[selected.locality,selected.region,selected.country_code].filter(Boolean).join(", ")}</div><h2>{selected.title}</h2><h3>{money(selected.price_amount,selected.currency_code)}</h3><p>{selected.description||"The seller has not added a description."}</p><p>{selected.bedrooms??"—"} bedrooms · {selected.bathrooms??"—"} bathrooms · {selected.property_type.replace("_"," ")}</p><p className="marketplace-disclaimer">Listing information is supplied by the seller. Verification status is shown separately; always perform independent legal and ownership checks.</p><label>Message seller<textarea rows="4" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Ask about availability, viewing or property details."/></label><button className="marketplace-primary" disabled={busy} onClick={sendEnquiry}><MessageCircle size={16}/> Send enquiry</button></div></div>}
+    {selected && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Property details"><div className="marketplace-dialog"><button className="marketplace-close" onClick={()=>setSelected(null)} aria-label="Close"><X/></button><div className="marketplace-detail-cover">{selected.cover?<img src={selected.cover} alt="Property cover"/>:<Globe2 size={40}/>}</div><div className="marketplace-card-location">{[selected.locality,selected.region,selected.country_code].filter(Boolean).join(", ")}</div><h2>{selected.title}</h2><h3>{money(selected.price_amount,selected.currency_code)}</h3><p>{selected.description||"The seller has not added a description."}</p><p>{selected.bedrooms??"—"} bedrooms · {selected.bathrooms??"—"} bathrooms · {selected.property_type.replace("_"," ")}</p><p className="marketplace-disclaimer">Listing information is supplied by the seller. Verification status is shown separately; always perform independent legal and ownership checks.</p><label>Message seller<textarea rows="4" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Ask about availability, viewing or property details."/></label><button className="marketplace-primary" disabled={busy} onClick={sendEnquiry}><MessageCircle size={16}/> Send enquiry</button>
+      <button className="marketplace-secondary" onClick={()=>{if(!user){setShowAuth(true);return;}setShowReport(true);}}>Report this listing</button>
+      {showReport&&<form className="marketplace-report-form" onSubmit={submitReport}><label>Report reason<select value={reportReason} onChange={e=>setReportReason(e.target.value)}><option value="fraud">Suspected fraud</option><option value="misleading">Misleading information</option><option value="duplicate">Duplicate listing</option><option value="sold_or_unavailable">Sold or unavailable</option><option value="ownership_concern">Ownership concern</option><option value="other">Other</option></select></label><label>Details<textarea rows="3" maxLength="2000" value={reportDetails} onChange={e=>setReportDetails(e.target.value)} placeholder="Describe the issue (optional)."/></label><button className="marketplace-primary" disabled={busy} type="submit">Submit report</button></form>}</div></div>}
     {showAuth && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Account access"><form className="marketplace-dialog marketplace-form" onSubmit={submitAuth}><button type="button" className="marketplace-close" onClick={()=>setShowAuth(false)} aria-label="Close"><X/></button><h2>{authMode==="in"?"Sign in to Dwellory":"Create your Dwellory account"}</h2><p>Accounts let you save properties, contact sellers and publish listings.</p><label>Email<input type="email" required autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)}/></label><label>Password<input type="password" required minLength="8" autoComplete={authMode==="up"?"new-password":"current-password"} value={authPassword} onChange={e=>setAuthPassword(e.target.value)}/></label><button className="marketplace-primary" disabled={busy} type="submit">{busy?"Please wait…":authMode==="in"?"Sign in":"Create account"}</button><button className="marketplace-secondary" type="button" onClick={()=>setAuthMode(authMode==="in"?"up":"in")}>{authMode==="in"?"Create an account":"I already have an account"}</button></form></div>}
     {showForm && <div className="marketplace-modal" role="dialog" aria-modal="true" aria-label="Create listing"><form className="marketplace-dialog marketplace-form" onSubmit={submitListing}><button type="button" className="marketplace-close" onClick={()=>setShowForm(false)} aria-label="Close"><X/></button><h2>List a property</h2><p>New listings are reviewed before becoming public. Do not include private identity documents in the description.</p>
       <label>Listing title<input required minLength="8" maxLength="160" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label>
