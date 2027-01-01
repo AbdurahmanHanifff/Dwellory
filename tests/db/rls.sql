@@ -259,8 +259,10 @@ where organization_id='40000000-0000-0000-0000-000000000001' and user_id='000000
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 update marketplace_listings set organization_id = '40000000-0000-0000-0000-000000000001'
 where id = '30000000-0000-0000-0000-000000000002';
-select expect_error($update marketplace_organization_members set accepted_at=now()
-where organization_id='40000000-0000-0000-0000-000000000001' and user_id='00000000-0000-0000-0000-00000000000a'$);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', false);
+select expect_error($update marketplace_organization_members set member_role='admin'
+where organization_id='40000000-0000-0000-0000-000000000001' and user_id='00000000-0000-0000-0000-00000000000b'$);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
 insert into marketplace_listing_media(listing_id,seller_id,object_path,media_type)
 values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a',
 '00000000-0000-0000-0000-00000000000a/30000000-0000-0000-0000-000000000001/cover.jpg','image');
