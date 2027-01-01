@@ -147,14 +147,19 @@ $;
 create function public.marketplace_guard_organization_verification() returns trigger
 language plpgsql set search_path = '' as $
 begin
-  if current_user <> 'service_role' and new.verification_status is distinct from old.verification_status then
-    raise exception 'Only trusted marketplace moderation can change organization verification';
+  if current_user <> 'service_role' then
+    if tg_op = 'INSERT' and new.verification_status <> 'unverified' then
+      raise exception 'Only trusted marketplace moderation can change organization verification';
+    end if;
+    if tg_op = 'UPDATE' and new.verification_status is distinct from old.verification_status then
+      raise exception 'Only trusted marketplace moderation can change organization verification';
+    end if;
   end if;
   return new;
 end;
 $;
 
-create trigger marketplace_organizations_trusted_fields before update on public.marketplace_organizations
+create trigger marketplace_organizations_trusted_fields before insert or update on public.marketplace_organizations
 for each row execute function public.marketplace_guard_organization_verification();
 
 create trigger marketplace_listings_trusted_fields before update on public.marketplace_listings
@@ -263,7 +268,7 @@ for select to anon,authenticated using (moderation_status='approved' and exists(
 create policy marketplace_media_seller_read on public.marketplace_listing_media
 for select to authenticated using (seller_id=(select auth.uid()));
 create policy marketplace_media_seller_insert on public.marketplace_listing_media
-for insert to authenticated with check (seller_id=(select auth.uid()) and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid()) and l.status in ('draft','pending_review')));
+for insert to authenticated with check (seller_id=(select auth.uid()) and moderation_status='pending' and exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid()) and l.status in ('draft','pending_review')));
 create policy marketplace_media_seller_update on public.marketplace_listing_media
 for update to authenticated using (seller_id=(select auth.uid())) with check (seller_id=(select auth.uid()));
 create policy marketplace_media_seller_delete on public.marketplace_listing_media
@@ -284,7 +289,7 @@ create function public.marketplace_guard_enquiry_identity() returns trigger
 language plpgsql set search_path = '' as $
 begin
   if new.buyer_id is distinct from old.buyer_id or new.listing_id is distinct from old.listing_id then
-    raise exception 'Enquiry identity cannot be changed';
+    raise exception 'Enquiry identity and buyer message cannot be changed';
   end if;
   return new;
 end;
@@ -309,7 +314,7 @@ values ('dwellory-listing-media','dwellory-listing-media',false,20971520,
 on conflict (id) do update set public=false,file_size_limit=20971520,allowed_mime_types=excluded.allowed_mime_types;
 
 create policy marketplace_media_object_approved_read on storage.objects
-for select to authenticated using (
+for select to anon,authenticated using (
   bucket_id='dwellory-listing-media'
   and exists (
     select 1 from public.marketplace_listing_media m
