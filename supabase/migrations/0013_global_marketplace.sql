@@ -376,7 +376,11 @@ for update to authenticated using (exists(select 1 from public.marketplace_listi
 with check (exists(select 1 from public.marketplace_listings l where l.id=listing_id and l.seller_id=(select auth.uid())));
 
 create policy marketplace_reports_authenticated_insert on public.marketplace_reports
-for insert to authenticated with check (reporter_id=(select auth.uid()) and status='open');
+for insert to authenticated with check (
+  reporter_id=(select auth.uid()) and status='open'
+  and exists(select 1 from public.marketplace_listings l
+    where l.id=listing_id and l.status='published' and l.seller_id<>(select auth.uid()))
+);
 create policy marketplace_reports_reporter_read on public.marketplace_reports
 for select to authenticated using (reporter_id=(select auth.uid()));
 
