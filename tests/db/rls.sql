@@ -159,6 +159,25 @@ select expect_count($rent$select count(*) from rent_payments
   (extract(year from current_date)::integer - 2026) * 12
     + extract(month from current_date)::integer - 1
 );
+-- Correcting only the rent-start date also preserves prior months at the old rent.
+insert into tenants (id, property_id, unit_label, full_name, monthly_rent, rent_start)
+values ('20000000-0000-0000-0000-000000000004',
+  '10000000-0000-0000-0000-000000000002', 'S', 'Start date edit tenant', 125, '2026-01-01');
+update tenants set rent_start = current_date
+  where id = '20000000-0000-0000-0000-000000000004';
+select expect_count(
+  $rent$select count(*) from rent_payments
+    where tenant_id = '20000000-0000-0000-0000-000000000004'
+      and period_month >= '2026-01-01'
+      and period_month < date_trunc('month', current_date)::date$rent$,
+  (extract(year from current_date)::integer - 2026) * 12
+    + extract(month from current_date)::integer - 1
+);
+select expect_count($rent$select count(*) from rent_payments
+  where tenant_id = '20000000-0000-0000-0000-000000000004' and amount_due = 125$rent$,
+  (extract(year from current_date)::integer - 2026) * 12
+    + extract(month from current_date)::integer - 1
+);
 -- A failed property change rolls back all historical snapshot inserts.
 insert into tenants (id, property_id, unit_label, full_name, monthly_rent, rent_start)
 values ('20000000-0000-0000-0000-000000000002',
