@@ -166,7 +166,8 @@ export default function Marketplace() {
           if(metaError) throw metaError;
         }
       } catch(uploadError) {
-        if(uploaded.length) await bucket.remove(uploaded);
+        if(uploaded.length) { try { await bucket.remove(uploaded); } catch { /* metadata remains private and unapproved */ } }
+        await supabase.from("marketplace_listings").delete().eq("id",created.id).eq("seller_id",user.id);
         throw uploadError;
       }
       setShowForm(false); setFiles([]); setForm({...form,title:"",description:"",price_amount:"",region:"",locality:""});
