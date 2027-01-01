@@ -103,7 +103,7 @@ export default function App({ store, email, signOut }) {
 
   function del(kind, record) {
     if (kind === "properties" && [...d.tenants, ...d.maintenance, ...d.expenses].some((x) => x.property === record.id)) {
-      return alert("This property still has tenants, maintenance or expenses. Remove or reassign those records first.");
+      return alert("This property has tenants (current or former), maintenance or expenses, so it cannot be deleted yet. Move or delete those records first. In an account, former tenants' history keeps their property.");
     }
     const warning = kind !== "tenants" ? "Delete record? This cannot be undone."
       : cloud ? "Remove this tenant? Tenants with history are marked as ended and their records are kept."
@@ -176,7 +176,7 @@ export default function App({ store, email, signOut }) {
                 <td>
                   {canWrite && (!t.ended || s.balance > 0) && <button onClick={() => pay(t)}>Record payment</button>}
                   {canWrite && !t.ended && t.start <= today && <button aria-label="Move out" title="Move out" onClick={() => leave(t)}><LogOut size={13} /></button>}
-                  {!t.ended && actions("tenants", t)}
+                  {(!t.ended || !cloud) && actions("tenants", t)}
                   {canWrite && t.ended && <button onClick={() => { if (confirm(`Undo the move-out for ${t.name}? Check their lease status afterwards.`)) store.moveOut(t, ""); }}>Undo move-out</button>}
                 </td>
               </tr>

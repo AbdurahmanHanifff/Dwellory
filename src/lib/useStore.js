@@ -72,6 +72,12 @@ export function useCloudStore(db, user) {
     try {
       const [records, members] = await Promise.all([cloud.loadAll(db, ws), cloud.loadTeam(db)]);
       if (current.current !== ws) return; // the workspace was switched while loading
+      // Access to another portfolio may have been removed since it was opened.
+      if (ws !== user.id && !members.some((m) => m.owner_id === ws && m.member_email === user.email.toLowerCase())) {
+        setData(empty);
+        setWs(user.id);
+        return;
+      }
       setData(records);
       setTeam(members);
       setError("");
@@ -80,7 +86,7 @@ export function useCloudStore(db, user) {
     } finally {
       if (current.current === ws) setLoading(false);
     }
-  }, [db, ws]);
+  }, [db, ws, user.id, user.email]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
