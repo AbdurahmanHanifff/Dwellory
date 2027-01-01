@@ -18,7 +18,7 @@ export default function Marketplace() {
   const [country,setCountry] = useState("");
   const [purpose,setPurpose] = useState("sale");
   const [type,setType] = useState("");
-  const [currency,setCurrency] = useState("");
+  const [currency,setCurrency] = useState("");\n  const [region,setRegion] = useState("");\n  const [savedSearches,setSavedSearches] = useState([]);
   const [sort,setSort] = useState("new");
   const [user,setUser] = useState(null);
   const [saved,setSaved] = useState([]);
@@ -38,7 +38,7 @@ export default function Marketplace() {
       if (purpose) query=query.eq("purpose",purpose);
       if (type) query=query.eq("property_type",type);
       if (currency) query=query.eq("currency_code",currency);
-      if (term.trim()) query=query.ilike("title","%"+term.trim().replace(/[%_]/g,"")+"%");
+      if (region.trim()) query=query.ilike("region","%"+region.trim().replace(/[%_]/g,"")+"%");\n      if (term.trim()) { const safeTerm=term.trim().replace(/[^\\p{L}\\p{N}\\s-]/gu,"").slice(0,80); if(safeTerm) query=query.or("title.ilike.%"+safeTerm+"%,locality.ilike.%"+safeTerm+"%,region.ilike.%"+safeTerm+"%"); }
       if (sort==="price_asc") query=query.order("price_amount",{ascending:true});
       else if (sort==="price_desc") query=query.order("price_amount",{ascending:false});
       else query=query.order("published_at",{ascending:false});
@@ -54,7 +54,7 @@ export default function Marketplace() {
       } else setItems([]);
     } catch(e) { setError(e.message||"Could not load listings."); }
     finally { setLoading(false); }
-  },[country,purpose,type,currency,term,sort]);
+  },[country,purpose,type,currency,region,term,sort]);
 
   useEffect(()=>{ load(); },[load]);
   useEffect(()=>{
@@ -77,6 +77,20 @@ export default function Marketplace() {
       ? await supabase.from("marketplace_favorites").delete().eq("user_id",user.id).eq("listing_id",id)
       : await supabase.from("marketplace_favorites").insert({user_id:user.id,listing_id:id});
     if (result.error) { setSaved(old=>exists?[...old,id]:old.filter(x=>x!==id)); setNotice(result.error.message); }
+  };
+
+  const saveSearch = async () => {
+    if (!user) { setNotice("Sign in to save searches."); return; }
+    const name=window.prompt("Name this search (for example, 3-bedroom homes in Georgetown):");
+    if (!name || !name.trim()) return;
+    const filters={term,country,purpose,type,currency,region,sort};
+    const {data,error:e}=await supabase.from("marketplace_saved_searches").insert({user_id:user.id,name:name.trim().slice(0,100),filters}).select("id,name,filters").single();
+    if(e) setNotice(e.message); else { setSavedSearches(old=>[data,...old].slice(0,20)); setNotice("Search saved."); }
+  };
+
+  const applySavedSearch = (id) => {
+    const item=savedSearches.find(x=>x.id===id); if(!item) return;
+    const f=item.filters||{}; setTerm(f.term||"");setCountry(f.country||"");setPurpose(f.purpose||"sale");setType(f.type||"");setCurrency(f.currency||"");setRegion(f.region||"");setSort(f.sort||"new");
   };
 
   const submitListing = async (event) => {
@@ -109,7 +123,7 @@ export default function Marketplace() {
     if (!selected || message.trim().length<10) { setNotice("Write a message of at least 10 characters."); return; }
     setBusy(true);
     try {
-      const {error:e}=await supabase.from("marketplace_enquiries").insert({listing_id:selected.id,buyer_id:user.id,seller_id:selected.seller_id,message:message.trim()});
+      const {error:e}=await supabase.from("marketplace_enquiries").insert({listing_id:selected.id,buyer_id:user.id,message:message.trim(),contact_email:user.email||null});
       if (e) throw e;
       setMessage(""); setNotice("Your enquiry has been sent."); setSelected(null);
     } catch(e) { setNotice(e.message||"Could not send enquiry."); }
@@ -129,8 +143,8 @@ export default function Marketplace() {
         <input aria-label="Country code filter" maxLength="2" placeholder="Country code" value={country} onChange={e=>setCountry(e.target.value.toUpperCase())}/>
         <select aria-label="Buy or rent" value={purpose} onChange={e=>setPurpose(e.target.value)}><option value="sale">Buy</option><option value="rent">Rent</option><option value="lease">Lease</option><option value="short_stay">Short stay</option></select>
         <select aria-label="Property type" value={type} onChange={e=>setType(e.target.value)}><option value="">All property types</option>{TYPES.map(v=><option key={v} value={v}>{v.replace("_"," ").replace(/^./,s=>s.toUpperCase())}</option>)}</select>
-        <select aria-label="Currency" value={currency} onChange={e=>setCurrency(e.target.value)}><option value="">Any currency</option>{["GYD","USD","CAD","GBP","EUR","BRL","TTD","SRD","AED","INR","AUD"].map(v=><option key={v}>{v}</option>)}</select>
-        <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
+        <input aria-label="Currency code" maxLength="3" placeholder="Currency (e.g. USD)" value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase().replace(/[^A-Z]/g,""))}/>
+        <input aria-label="Region or state" maxLength="120" placeholder="Region / state" value={region} onChange={e=>setRegion(e.target.value)}/>\n        <select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>
       </div>
       <button className="marketplace-primary" disabled={!supabase} onClick={()=>setShowForm(true)}><Plus size={16}/> List a property</button>
     </div>
