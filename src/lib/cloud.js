@@ -94,6 +94,7 @@ export async function updateRecord(db, ws, kind, record) {
     return;
   }
   check(await db.from(table).update(to(record)).eq("id", record.id).eq("owner_id", ws).select("id").single());
+}
 
 export async function moveOut(db, ws, tenant, date) {
   // One Postgres function keeps tenant status and lease termination atomic.
