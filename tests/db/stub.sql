@@ -1,6 +1,7 @@
 -- Minimal stand-in for the parts of Supabase the migrations rely on. Test databases only.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$
