@@ -4,3 +4,9 @@ dist
 .env.*
 !.env.example
 .DS_Store
+
+# Android machine-local configuration and signing credentials
+/android/local.properties
+/android/app/google-services.json
+*.jks
+*.keystore

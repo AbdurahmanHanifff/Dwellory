@@ -62,7 +62,6 @@ export async function loadAll(db, ws) {
   const entries = await Promise.all(Object.entries(KINDS).map(async ([kind, { table, from }]) => {
     const rows = await readAll(() => {
       let q = db.from(table).select("*").eq("owner_id", ws);
-      if (kind === "maintenance") q = q.neq("status", "cancelled");
       return q.order("created_at", { ascending: false }).order("id");
     });
     return [kind, rows.map(from)];
@@ -75,49 +74,97 @@ export async function addRecord(db, ws, kind, record) {
   return from(check(await db.from(table).insert({ ...to(record), owner_id: ws }).select().single()));
 }
 
-export async function updateRecord(db, ws, kind, record, data) {
+export async function updateRecord(db, ws, kind, record) {
   const { table, to } = KINDS[kind];
   if (kind === "tenants") {
-    const before = data.tenants.find((t) => t.id === record.id);
-    if (before && before.rent !== record.rent) {
-      const rows = missingMonths(before, data.payments).map((month) => ({ ...KINDS.payments.to({ tenant: before.id, month, due: before.rent, paid: 0, method: "manual" }), owner_id: ws }));
-      if (rows.length) check(await db.from("rent_payments").upsert(rows, { onConflict: "tenant_id,period_month", ignoreDuplicates: true }));
-    }
+    const tenant = to(record);
+    check(await db.rpc("update_tenant_with_rent_history", {
+      p_workspace_id: ws,
+      p_tenant_id: record.id,
+      p_property_id: tenant.property_id,
+      p_unit_label: tenant.unit_label,
+      p_full_name: tenant.full_name,
+      p_monthly_rent: tenant.monthly_rent,
+      p_rent_due_day: tenant.rent_due_day,
+      p_rent_start: tenant.rent_start,
+      p_email: tenant.email,
+      p_phone: tenant.phone,
+    }));
+    return;
   }
-  check(await db.from(table).update(to(record)).eq("id", record.id).eq("owner_id", ws));
+  check(await db.from(table).update(to(record)).eq("id", record.id).eq("owner_id", ws).select("id").single());
 }
 
 export async function moveOut(db, ws, tenant, date) {
-  check(await db.from("tenants").update({ tenancy_status: date ? "ended" : "active", ended_on: date || null }).eq("id", tenant.id).eq("owner_id", ws));
-  if (date) check(await db.from("leases").update({ status: "terminated" }).eq("tenant_id", tenant.id).eq("owner_id", ws).eq("status", "active"));
+  // One Postgres function keeps tenant status and lease termination atomic.
+  check(await db.rpc("set_tenant_move_out", {
+    p_workspace_id: ws,
+    p_tenant_id: tenant.id,
+    p_move_out_date: date || null,
+  }));
 }
 
 export async function savePayment(db, ws, payment) {
-  check(await db.from("rent_payments").upsert({ ...KINDS.payments.to(payment), owner_id: ws }, { onConflict: "tenant_id,period_month" }));
+  check(await db.from("rent_payments").upsert({ ...KINDS.payments.to(payment), owner_id: ws }, { onConflict: "tenant_id,period_month" }).select("id").single());
 }
 
 export async function removeRecord(db, ws, kind, record) {
   const { table } = KINDS[kind];
-  const { error } = await db.from(table).delete().eq("id", record.id).eq("owner_id", ws);
+  const { error } = await db.from(table).delete().eq("id", record.id).eq("owner_id", ws).select("id").single();
   if (error) {
     // A tenant with history is ended rather than deleted, so the ledger is kept.
     if (kind !== "tenants" || error.code !== "23503") throw error;
-    check(await db.from(table).update({ tenancy_status: "ended", ended_on: localDate() }).eq("id", record.id).eq("owner_id", ws));
+    check(await db.rpc("set_tenant_move_out", {
+      p_workspace_id: ws,
+      p_tenant_id: record.id,
+      p_move_out_date: localDate(),
+    }));
     return;
   }
-  if (record.document) await db.storage.from(BUCKET).remove([record.document]);
+  if (record.document) {
+    // The database deletion has already succeeded. Storage cleanup is best-effort:
+    // a temporary storage outage must not make the user retry a completed delete.
+    try { await db.storage.from(BUCKET).remove([record.document]); } catch {}
+  }
 }
 
 const TYPES = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
 
 export async function attach(db, ws, kind, record, file) {
+  if (!DOCUMENT_COLUMN[kind] || !KINDS[kind]) {
+    throw new Error("Attachments are only supported for leases and expenses.");
+  }
   const ext = TYPES[file.type];
   if (!ext) throw new Error("Only PDF, JPEG and PNG files can be attached.");
   if (file.size > 10 * 1024 * 1024) throw new Error("Files must be 10 MB or smaller.");
+  // MIME types and file names are user-controlled. Verify the actual file signature
+  // before storing it in the private document bucket.
+  if (typeof file.slice !== "function") throw new Error("This file could not be verified. Please choose it again.");
+  const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const signatures = {
+    "application/pdf": [0x25, 0x50, 0x44, 0x46, 0x2d],
+    "image/jpeg": [0xff, 0xd8, 0xff],
+    "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  };
+  if (!signatures[file.type].every((byte, index) => header[index] === byte)) {
+    throw new Error("The file contents do not match its selected file type.");
+  }
   const path = `${ws}/${kind}/${record.id}/${crypto.randomUUID()}.${ext}`;
-  check(await db.storage.from(BUCKET).upload(path, file, { contentType: file.type }));
-  check(await db.from(KINDS[kind].table).update({ [DOCUMENT_COLUMN[kind]]: path }).eq("id", record.id).eq("owner_id", ws));
-  if (record.document) await db.storage.from(BUCKET).remove([record.document]);
+  const storage = db.storage.from(BUCKET);
+  check(await storage.upload(path, file, { contentType: file.type }));
+  try {
+    // Require exactly one updated row; otherwise clean up the upload below.
+    check(await db.from(KINDS[kind].table).update({ [DOCUMENT_COLUMN[kind]]: path }).eq("id", record.id).eq("owner_id", ws).select("id").single());
+  } catch (error) {
+    // If the row update fails, do not leave an unreferenced private upload behind.
+    try { await storage.remove([path]); } catch {}
+    throw error;
+  }
+  // The row now points at the new file. Old-file cleanup is best-effort so a
+  // cleanup outage does not make the user retry an already successful change.
+  if (record.document) {
+    try { await storage.remove([record.document]); } catch {}
+  }
 }
 
 export async function documentUrl(db, path) {

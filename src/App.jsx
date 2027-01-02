@@ -1,24 +1,28 @@
 import React, { useState } from "react";
-import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles, LogOut } from "lucide-react";
-import { isValidBackup, validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment, validateMoveOut } from "./lib/validation.js";
+import { Home, Building2, Users, Wallet, Wrench, LayoutDashboard, FileText, BarChart3, Settings, Plus, Trash2, Pencil, Menu, X, Bell, Sparkles, LogOut, Globe2 } from "lucide-react";
+import { validateProperty, validateTenant, validateMaintenance, validateExpense, validateLease, validatePayment, validateMoveOut } from "./lib/validation.js";
+import { parseBackupFile, serializeBackup } from "./lib/backup.js";
 import { localDate } from "./lib/dates.js";
 import { calendar, monthRecord, monthsBetween, reminders, rentState } from "./lib/ledger.js";
 import { printReceipt } from "./lib/receipt.js";
 import { toCsv } from "./lib/csv.js";
+import { isNative, shareFile } from "./lib/native.js";
 import Form from "./Form.jsx";
 import { Assistant, Team } from "./Account.jsx";
+import Marketplace from "./Marketplace.jsx";
 
 const cash = (n) => new Intl.NumberFormat("en-GY", { style: "currency", currency: "GYD", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(+n || 0);
-const NAV = [["Overview", LayoutDashboard], ["Properties", Building2], ["Tenants", Users], ["Leases", FileText], ["Rent & finances", Wallet], ["Maintenance", Wrench], ["Reports", BarChart3], ["Settings", Settings]];
+const NAV = [["Overview", LayoutDashboard], ["Marketplace", Globe2], ["Properties", Building2], ["Tenants", Users], ["Leases", FileText], ["Rent & finances", Wallet], ["Maintenance", Wrench], ["Reports", BarChart3], ["Settings", Settings]];
 const METHODS = [["cash", "Cash"], ["bank_transfer", "Bank transfer"], ["manual", "Recorded manually"], ["other", "Other"]];
 const PRIORITIES = [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]];
-const JOB_STATUSES = [["open", "Open"], ["scheduled", "Scheduled"], ["in_progress", "In progress"], ["completed", "Completed"]];
+const JOB_STATUSES = [["open", "Open"], ["scheduled", "Scheduled"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"]];
 const LEASE_STATUSES = [["draft", "Draft"], ["active", "Active"], ["expired", "Expired"], ["terminated", "Terminated"]];
 const CATEGORIES = ["repairs", "utilities", "insurance", "tax", "management", "supplies", "other"].map((c) => [c, c[0].toUpperCase() + c.slice(1)]);
 const NOUNS = { properties: "property", tenants: "tenant", leases: "lease", maintenance: "maintenance", expenses: "expense" };
 const label = (options, value) => options.find(([v]) => v === value)?.[1] || value;
 
 function save(name, type, content) {
+  if (isNative) return shareFile(name, content);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content], { type }));
   a.download = name;
@@ -65,7 +69,7 @@ export default function App({ store, email, signOut }) {
     tenants: {
       fields: [["name", "Tenant name"], ["property", "Property", "select", propertyOptions], ["unit", "Unit"], ["rent", "Rent GYD", "number"], ["dueDay", "Rent due day (1 to 28)", "number"], ["start", "Rent starts", "date"], ["email", "Email", "email"], ["phone", "Phone"]],
       blank: { name: "", property: d.properties[0]?.id ?? "", unit: "", rent: "", dueDay: 1, start: today, email: "", phone: "" },
-      check: (f) => validateTenant(f, d.properties) || (!(Number.isInteger(+f.dueDay) && +f.dueDay >= 1 && +f.dueDay <= 28) ? "Due day must be from 1 to 28." : !f.start ? "Rent start date is required." : ""),
+      check: (f) => validateTenant(f, d.properties),
       clean: (f) => ({ ...f, property: realId(d.properties, f.property), rent: +f.rent, dueDay: +f.dueDay }),
     },
     leases: {
@@ -106,8 +110,8 @@ export default function App({ store, email, signOut }) {
       return alert("This property has tenants (current or former), maintenance or expenses, so it cannot be deleted yet. Move or delete those records first. In an account, former tenants' history keeps their property.");
     }
     const warning = kind !== "tenants" ? "Delete record? This cannot be undone."
-      : cloud ? "Remove this tenant? Tenants with history are marked as ended and their records are kept."
-      : "Remove this tenant, with their leases and payments?";
+      : cloud ? "Remove this tenant? Any unpaid rent or linked history will be preserved by archiving when needed."
+      : "Any unpaid rent or linked leases or payments will be preserved by archiving when needed. Remove this tenant?";
     if (confirm(warning)) store.remove(kind, record);
   }
 
@@ -139,7 +143,7 @@ export default function App({ store, email, signOut }) {
   }
 
   function clearPayment(p) {
-    if (confirm("Reverse all money recorded for this month?")) store.savePayment({ ...p, paid: 0, paidOn: "", reference: "" });
+    if (confirm("Clear the amount recorded as paid for this month in Dwellory? This only corrects the app record; it does not refund or move money.")) store.savePayment({ ...p, paid: 0, paidOn: "", reference: "" });
   }
 
   const receipt = (p) => printReceipt([["Tenant", tenantName(p.tenant)], ["Property", prop(byId(d.tenants, p.tenant)?.property)], ["Month", p.month.slice(0, 7)], ["Paid", cash(p.paid)], ["Still owed", cash(p.due - p.paid)], ["Method", label(METHODS, p.method)], ["Reference", p.reference || "-"], ["Last payment", p.paidOn]]);
@@ -200,18 +204,26 @@ export default function App({ store, email, signOut }) {
     <p key={m.id}>
       {m.title} · {prop(m.property)}{m.unit ? " / " + m.unit : ""} · {label(PRIORITIES, m.priority)}{m.dueDate ? " · due " + m.dueDate : ""}{m.cost ? " · " + cash(m.cost) : ""}
       <span className="status">{label(JOB_STATUSES, m.status)}</span>
-      {canWrite && <button onClick={() => store.update("maintenance", { ...m, status: m.status === "completed" ? "open" : "completed" })}>{m.status === "completed" ? "Reopen" : "Complete"}</button>}
+      {canWrite && <button onClick={() => store.update("maintenance", { ...m, status: m.status === "completed" || m.status === "cancelled" ? "open" : "completed" })}>{m.status === "completed" || m.status === "cancelled" ? "Reopen" : "Complete"}</button>}
       {actions("maintenance", m)}
     </p>
   ));
+
+  function exportBackup() {
+    try {
+      save(`dwellory-backup-${today}.json`, "application/json", serializeBackup(d));
+    } catch (err) {
+      alert("Could not export backup: " + err.message);
+    }
+  }
 
   async function restore(e) {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
     try {
-      const x = JSON.parse(await file.text());
-      if (!isValidBackup(x)) throw Error("Backup format is invalid");
+      // The same bounded parser is used by the automated tests and export flow.
+      const x = await parseBackupFile(file);
       if (!confirm("Replace all current local records with this backup?")) return;
       store.replace(x);
       alert("Backup restored successfully.");
@@ -241,7 +253,7 @@ export default function App({ store, email, signOut }) {
         {nav.map(([n, I]) => (
           <button key={n} className={page === n ? "active" : ""} onClick={() => { setPage(n); setMobile(false); }}><I size={17} />{n}</button>
         ))}
-        <a className="market-link" href="/market/index.html"><Building2 size={17} />Buy or rent property</a>
+        <a className="market-link" href="/marketplace/"><Globe2 size={17} />Global property marketplace</a><a className="market-link" href="/market/index.html"><Building2 size={17} />Guyana marketplace preview</a>
         <small>{cloud ? `Signed in · ${store.role || ""}` : "Local demo workspace"}</small>
       </aside>
       <main>
@@ -253,14 +265,17 @@ export default function App({ store, email, signOut }) {
         <article>
           <div className="welcome">
             <div>
-              <small>PROPERTY MANAGEMENT</small>
+              <small>{page === "Marketplace" ? "GLOBAL PROPERTY MARKETPLACE" : "PROPERTY MANAGEMENT"}</small>
               <h1>{page === "Overview" ? "Your properties, under control" : page}</h1>
-              <p>Manage properties, tenants, rent and maintenance.</p>
+              <p>{page === "Marketplace" ? "Discover and publish houses, apartments, land and commercial property across countries." : "Manage properties, tenants, rent and maintenance."}</p>
             </div>
-            {canWrite && !["Reports", "Settings", "Co-pilot"].includes(page) && <button className="primary" onClick={() => edit(addKind)}><Plus /> Add</button>}
+            {canWrite && !["Marketplace", "Reports", "Settings", "Co-pilot"].includes(page) && <button className="primary" onClick={() => edit(addKind)}><Plus /> Add</button>}
           </div>
           {store.error && <div className="notice" role="alert">Could not load your records: {store.error}</div>}
+          {store.warning && <div className="notice" role="alert">{store.warning}</div>}
           {store.loading && <p>Loading your records…</p>}
+
+          {page === "Marketplace" && <Marketplace />}
 
           {page === "Overview" && <>
             <section className="stats">
@@ -307,7 +322,7 @@ export default function App({ store, email, signOut }) {
               <h3>Payments received</h3>
               {d.payments.filter((p) => p.paid > 0).sort((a, b) => String(b.paidOn || "").localeCompare(String(a.paidOn || ""))).map((p) => (
                 <p key={p.id}>{tenantName(p.tenant)} · {p.month.slice(0, 7)} · {cash(p.paid)} of {cash(p.due)} · {label(METHODS, p.method)}
-                  <button onClick={() => receipt(p)}>Receipt</button>{canWrite && <button onClick={() => clearPayment(p)}>Reverse</button>}
+                  <button onClick={() => receipt(p)}>Receipt</button>{canWrite && <button onClick={() => clearPayment(p)}>Clear record</button>}
                 </p>
               ))}
             </section>
@@ -328,7 +343,7 @@ export default function App({ store, email, signOut }) {
               })}
               <p>General expenses: {cash(sum(d.expenses.filter((e) => !e.property), (e) => e.amount))}</p>
               <p>If a repair is both a maintenance cost and an expense, it counts twice.</p>
-              <button className="add" onClick={() => save(`dwellory-backup-${today}.json`, "application/json", JSON.stringify(d, null, 2))}>Download JSON {cloud ? "export" : "backup"}</button>
+              <button className="add" onClick={exportBackup}>Download JSON {cloud ? "export" : "backup"}</button>
               <button className="add" onClick={() => save(`dwellory-payments-${today}.csv`, "text/csv", toCsv([["Tenant", "Property", "Month", "Due", "Paid", "Method", "Reference", "Date paid"], ...d.payments.map((p) => [tenantName(p.tenant), byId(d.tenants, p.tenant) ? prop(byId(d.tenants, p.tenant).property) : "", p.month.slice(0, 7), p.due, p.paid, label(METHODS, p.method), p.reference, p.paidOn])]))}>Download payments (CSV)</button>
               <button className="add" onClick={() => save(`dwellory-expenses-${today}.csv`, "text/csv", toCsv([["Date", "Expense", "Category", "Property", "Amount"], ...d.expenses.map((e) => [e.date, e.title, label(CATEGORIES, e.category), e.property ? prop(e.property) : "General", e.amount])]))}>Download expenses (CSV)</button>
               <button className="add" onClick={() => save("dwellory-reminders.ics", "text/calendar", calendar(d, today))}>Download calendar reminders</button>

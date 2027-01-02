@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dwellory</string>
+    <string name="title_activity_main">Dwellory</string>
+    <string name="package_name">com.dwellory.app</string>
+    <string name="custom_url_scheme">com.dwellory.app</string>
+</resources>

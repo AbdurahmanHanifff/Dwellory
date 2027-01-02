@@ -1,0 +1,6 @@
+{
+  "appId": "com.dwellory.app",
+  "appName": "Dwellory",
+  "webDir": "dist",
+  "android": { "adjustMarginsForEdgeToEdge": "auto" }
+}

@@ -15,6 +15,11 @@ export function monthsBetween(start, last) {
   return months;
 }
 
+// Preserve already-elapsed rent months if either the price or tenancy start changes.
+export function shouldSnapshotHistoricalRent(before, after) {
+  return !!before && (before.rent !== after.rent || before.start !== after.start);
+}
+
 export function monthRecord(tenant, payments, month) {
   const row = payments.find((p) => p.tenant === tenant.id && p.month === month);
   return { row, due: row ? row.due : tenant.rent, paid: row ? row.paid : 0 };
@@ -51,9 +56,13 @@ export function rentState(tenant, payments, today = localDate()) {
   return { month, due, paid, balance: Math.round(balance * 100) / 100, status };
 }
 
-// Past months with no record yet; written before a rent change so they keep the old rent.
+// Past months with no record yet; write them before a rent change so they keep
+// the old rent. A former tenant's final month is historical too, so include it.
 export function missingMonths(tenant, payments, today = localDate()) {
-  return monthsBetween(tenant.start, today).filter((m) => m !== monthOf(today) && !monthRecord(tenant, payments, m).row);
+  const last = tenant.ended && tenant.ended < today ? tenant.ended : today;
+  return monthsBetween(tenant.start, last).filter((m) => (
+    (tenant.ended || m !== monthOf(today)) && !monthRecord(tenant, payments, m).row
+  ));
 }
 
 const addDays = (date, days) => {
@@ -74,18 +83,19 @@ export function reminders(data, today = localDate()) {
     out.push({ key: `lease-${l.id}`, kind: l.end < today ? "Lease expired" : "Lease ending", text: `${name} on ${l.end}` });
   }
   for (const m of data.maintenance) {
-    if (m.status !== "completed" && m.dueDate && m.dueDate <= today) out.push({ key: `job-${m.id}`, kind: "Maintenance due", text: m.title });
+    if (m.status !== "completed" && m.status !== "cancelled" && m.dueDate && m.dueDate <= today) out.push({ key: `job-${m.id}`, kind: "Maintenance due", text: m.title });
   }
   return out;
 }
 
-const icsText = (s) => String(s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/[,;]/g, "\\$&");
+const icsText = (s) => String(s).replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/[,;]/g, "\\$&");
+const icsUid = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 128) || "record";
 const icsDate = (date) => date.replaceAll("-", "");
 
 // An .ics file any calendar app can import, so reminders arrive without a paid email service.
 export function calendar(data, today = localDate(), now = new Date()) {
   const stamp = now.toISOString().replace(/[-:]|\.\d{3}/g, "");
-  const event = (uid, date, summary, extra = []) => ["BEGIN:VEVENT", `UID:${uid}@dwellory`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${icsDate(date)}`, `SUMMARY:${icsText(summary)}`, ...extra, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "TRIGGER:-P1D", "END:VALARM", "END:VEVENT"];
+  const event = (uid, date, summary, extra = []) => ["BEGIN:VEVENT", `UID:${icsUid(uid)}@dwellory`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${icsDate(date)}`, `SUMMARY:${icsText(summary)}`, ...extra, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "TRIGGER:-P1D", "END:VALARM", "END:VEVENT"];
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Dwellory//EN"];
   for (const t of data.tenants) {
     if (t.ended) continue;
@@ -98,7 +108,7 @@ export function calendar(data, today = localDate(), now = new Date()) {
     if (l.status === "active" && l.end && l.end >= today) lines.push(...event(`lease-${l.id}`, l.end, `Lease ends: ${data.tenants.find((t) => t.id === l.tenant)?.name || "Tenant"}`));
   }
   for (const m of data.maintenance) {
-    if (m.status !== "completed" && m.dueDate && m.dueDate >= today) lines.push(...event(`job-${m.id}`, m.dueDate, `Maintenance: ${m.title}`));
+    if (m.status !== "completed" && m.status !== "cancelled" && m.dueDate && m.dueDate >= today) lines.push(...event(`job-${m.id}`, m.dueDate, `Maintenance: ${m.title}`));
   }
   return [...lines, "END:VCALENDAR", ""].join("\r\n");
 }
