@@ -4,3 +4,9 @@
 td button{background:#f2f5f0;color:#54755b;border-radius:5px;padding:6px 8px;font-size:10px;margin-right:4px;vertical-align:middle}.panel+.panel{margin-top:18px}aside>small{padding:10px 4px 0;color:#85a092}
 .panel{margin-bottom:18px}.panel+.panel{margin-top:0}.panel p button,.panel p .file,.panel p .status{margin-left:6px}.panel p strong{color:#46594b}.file{cursor:pointer;background:#f2f5f0;color:#54755b;border-radius:5px;padding:6px;font-size:10px}td small{display:block;font-weight:400}.status{background:#eef1ed;color:#5d6f63}.status.Partpaid,.status.Duesoon{background:#f8f1df;color:#9a8248}.status.Paid{background:#e8f3e8;color:#58815c}.status.Overdue{background:#f7e9e3;color:#b06e58}.inline{display:flex;gap:8px;flex-wrap:wrap}.inline input,.inline select,.workspace select{padding:9px;border:1px solid #dfe7dd;border-radius:7px;font:inherit}.inline input{flex:1;min-width:200px}.inline button,.panel>button{background:#1c4934;color:white;border-radius:7px;padding:9px 14px}.panel>button.add{background:#f8faf7;color:#64876a}.workspace select{width:100%;color:#14352a}.answer{white-space:pre-wrap;font-size:13px!important}
 .market-link{display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none;font-size:12px;padding:10px 12px}.auth a.link{text-decoration:none}
+
+.auth .google-signin{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 14px;border:1px solid #dfe7dd;border-radius:7px;background:#fff;color:#26372c;font:600 13px Manrope,sans-serif;cursor:pointer}
+.auth .google-signin:hover{background:#f8faf7}
+.auth .google-signin:disabled{opacity:.6;cursor:wait}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:#849087;font-size:10px}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;background:#e7ece6;flex:1}
