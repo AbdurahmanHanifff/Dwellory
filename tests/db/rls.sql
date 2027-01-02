@@ -330,3 +330,26 @@ select expect_error('select * from marketplace_enquiries');
 select expect_error('select * from marketplace_reports');
 select expect_error('select seller_id from marketplace_public_listings');
 reset role;
+-- Approved content cannot be changed without review, private locations stay private, files cannot be swapped.
+reset role;
+set role service_role;
+insert into marketplace_listings(id,seller_id,country_code,purpose,property_type,title,price_amount,currency_code,status,published_at)
+values ('30000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-00000000000a','GY','sale','house','Approved listing to edit',100,'GYD','published',now());
+reset role;
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', false);
+select expect_error('select location_lat from marketplace_listings');
+select expect_error('select address_display from marketplace_listings');
+update marketplace_listings set price_amount = 1 where id = '30000000-0000-0000-0000-000000000005';
+select expect_count($$select count(*) from marketplace_listings where id='30000000-0000-0000-0000-000000000005' and status='pending_review'$$,1);
+insert into storage.objects(bucket_id,name) values ('dwellory-listing-media','listings/30000000-0000-0000-0000-000000000005/a.jpg');
+insert into marketplace_listing_media(listing_id,seller_id,object_path,media_type)
+values ('30000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-00000000000a','listings/30000000-0000-0000-0000-000000000005/a.jpg','image');
+reset role;
+set role service_role;
+update marketplace_listing_media set moderation_status='approved' where object_path='listings/30000000-0000-0000-0000-000000000005/a.jpg';
+reset role;
+set role authenticated;
+delete from storage.objects where name='listings/30000000-0000-0000-0000-000000000005/a.jpg';
+select expect_error($$insert into storage.objects(bucket_id,name) values ('dwellory-listing-media','listings/30000000-0000-0000-0000-000000000005/a.jpg')$$);
+reset role;

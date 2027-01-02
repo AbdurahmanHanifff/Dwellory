@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Search, Plus, X, Heart, MessageCircle, ShieldCheck, Globe2, RefreshCw } from "lucide-react";
 import { supabase } from "./lib/supabase.js";
+import { isNative, WEB_URL } from "./lib/native.js";
 import "./marketplace.css";
 
 const TYPES = ["house","apartment","condo","land","farm","commercial","industrial","mixed_use","other"];
@@ -52,7 +53,7 @@ export default function Marketplace() {
     setLoading(true); setError("");
     if (!supabase) { setItems([]); setLoading(false); return; }
     try {
-      let query = supabase.from("marketplace_public_listings").select("id,country_code,region,locality,address_display,location_lat,location_lng,purpose,property_type,title,description,price_amount,currency_code,price_period,bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at,expires_at").limit(60);
+      let query = supabase.from("marketplace_public_listings").select("id,country_code,region,locality,purpose,property_type,title,description,price_amount,currency_code,price_period,bedrooms,bathrooms,land_area,land_area_unit,floor_area,floor_area_unit,features,verification_status,published_at,expires_at").limit(60);
       if (country) query=query.eq("country_code",country);
       if (purpose) query=query.eq("purpose",purpose);
       if (type) query=query.eq("property_type",type);
@@ -241,7 +242,7 @@ export default function Marketplace() {
     setBusy(true); setNotice("");
     try {
       const result = authMode==="up"
-        ? await supabase.auth.signUp({email:authEmail,password:authPassword})
+        ? await supabase.auth.signUp({email:authEmail,password:authPassword,options:{emailRedirectTo:(isNative?WEB_URL:window.location.origin)+"/marketplace/"}})
         : await supabase.auth.signInWithPassword({email:authEmail,password:authPassword});
       if (result.error) throw result.error;
       if (authMode==="up" && !result.data.session) {
@@ -343,7 +344,7 @@ export default function Marketplace() {
       </>}
     </section>}
     {notice && <div className="marketplace-notice" role="status">{notice}<button aria-label="Dismiss" onClick={()=>setNotice("")}><X size={14}/></button></div>}
-    {!supabase && <div className="marketplace-empty"><h3>Marketplace backend not connected yet</h3><p>The global marketplace interface is ready, but live listings require the Supabase project to be configured and migration 0013 to be applied. No sample properties are shown as real inventory.</p></div>}
+    {!supabase && <div className="marketplace-empty"><h3>Marketplace backend not connected yet</h3><p>The global marketplace interface is ready, but live listings are not available in this copy of the app. No sample properties are shown as real inventory.</p></div>}
     {error && <div className="marketplace-notice" role="alert">{error}<button onClick={load}><RefreshCw size={14}/> Retry</button></div>}
     {supabase && <div className="marketplace-results"><div className="marketplace-results-head"><b>{loading?"Loading listings…":items.length+" properties"}</b><span>Worldwide discovery · seller currency</span></div>
       {loading ? <div className="marketplace-empty">Loading property listings…</div> : !items.length ? <div className="marketplace-empty"><h3>No matching listings yet</h3><p>Try another country or property type. New properties will appear after sellers publish them and moderation is complete.</p></div> :

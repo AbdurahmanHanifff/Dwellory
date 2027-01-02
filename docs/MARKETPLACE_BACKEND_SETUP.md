@@ -10,6 +10,8 @@ The Vercel project `dwellory` is linked to this repository. Its production and p
 
 These are public browser configuration values. Never add a Supabase service-role key to Vercel client variables or the browser bundle.
 
+**Not yet applied:** `0017_marketplace_review_and_privacy.sql`. Apply it before promoting `/marketplace/` to production. Without it, signed-in users can read sellers' private address and coordinates from the listings table, and approved listings and photos can be changed without a new review.
+
 ## Marketplace routes
 
 - `/marketplace/` is the new worldwide marketplace experience.
